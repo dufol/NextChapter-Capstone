@@ -59,6 +59,12 @@ Currently in the planning and design phase. Development will be completed increm
 - **Confluence Documentation:** To be added
 - **Live Application:** Pending deployment
 
+## Project Management and Documentation
+
+- **Jira:** [NextChapter Project]([PASTE_JIRA_URL_HERE](https://ldufo54.atlassian.net/jira/for-you?xpis=eyJicmlkZ2UiOiJnbG9iYWxTaG9ydGN1dHMiLCJpZCI6IjE3OTcwMzI5ODExMzAiLCJzb3VyY2UiOiJjb25mbHVlbmNlIn0%3D&tab=workedon))
+- **Confluence:** [NextChapter Project Documentation](https://ldufo54.atlassian.net/wiki/spaces/NC/pages/720897/Project+Overview)
+
+
 ## Developer
 
 Lalise Dufo
