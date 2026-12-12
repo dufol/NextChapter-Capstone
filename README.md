@@ -55,13 +55,14 @@ Currently in the planning and design phase. Development will be completed increm
 
 ## Project Resources
 
-- **Jira Project:** To be added
-- **Confluence Documentation:** To be added
+- **Jira Project:** [NextChapter Project](https://ldufo54.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog)
+
+- **Confluence Documentation:** [NextChapter Project Documentation](https://ldufo54.atlassian.net/wiki/spaces/NC/pages/720897/Project+Overview)
 - **Live Application:** Pending deployment
 
 ## Project Management and Documentation
 
-- **Jira:** [NextChapter Project]([(https://ldufo54.atlassian.net/jira/for-you?xpis=eyJicmlkZ2UiOiJnbG9iYWxTaG9ydGN1dHMiLCJpZCI6IjE3OTcwMzI5ODExMzAiLCJzb3VyY2UiOiJjb25mbHVlbmNlIn0%3D&tab=workedon))]
+- **Jira:** [NextChapter Project](https://ldufo54.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog)
 - **Confluence:** [NextChapter Project Documentation](https://ldufo54.atlassian.net/wiki/spaces/NC/pages/720897/Project+Overview)
 
 
