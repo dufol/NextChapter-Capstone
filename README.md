@@ -49,9 +49,40 @@ Users will have control over the information they share with the student communi
 
 GitHub Copilot and ChatGPT will be used to assist with code generation, debugging, testing, documentation, and deployment configuration. AI-generated code will be reviewed and tested before implementation.
 
-## Project Status
+## Current Implementation Status
 
-Currently in the planning and design phase. Development will be completed incrementally using Agile methodology and three planned sprints.
+The project is an incremental MVP. The frontend currently contains an interactive prototype with sample community posts, profiles, journey milestones, and career advice. These samples are not real user content or Firestore records.
+
+- **Existing:** Responsive HTML/CSS/JavaScript interface, Express health endpoint, Firebase Email/Password authentication integration, and per-account browser storage for prototype interactions.
+- **Partially implemented:** Registration, login, logout, and password reset use Firebase Authentication after the Web App configuration is added to `firebase-config.js`. Demo posts, likes, and follows are temporary `localStorage` data on the current browser; they are not shared with the community or stored in Firestore.
+- **Planned:** Secure backend authorization, Firestore persistence, real community interactions, private journey milestones, application tracking, and deployment automation.
+
+### Run Locally
+
+1. Replace the placeholder values in `firebase-config.js` with the Firebase **Web App** configuration from Project settings. This browser configuration is public; do not put service-account credentials or private keys in the frontend.
+2. Confirm Email/Password sign-in is enabled in Firebase Authentication.
+3. From the repository root, run:
+
+   ```sh
+   npm --prefix backend install
+   npm --prefix backend run dev
+   ```
+
+4. Open `http://localhost:8080`. The app checks Firebase Authentication state before showing the prototype. The backend health endpoint is `http://localhost:8080/api/health`.
+
+The app does not initialize Firebase Admin or use Firestore yet. Firebase client authentication alone does not authorize protected Express endpoints or replace Firestore security rules.
+
+### Recommended Future Branches
+
+Prioritized development beyond this authentication branch:
+
+1. **Secure backend authorization and Firestore integration:** Verify Firebase ID tokens on protected API routes and enforce per-user access in Firestore security rules before persisting private data.
+2. **Student Community:** Replace sample feed content with moderated, persistent student posts and supportive interactions.
+3. **My Journey:** Add private-by-default milestones, reflections, skills, and goals with intentional sharing controls.
+4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
+5. **Career Dashboard:** Summarize a student's goals and progress using their own saved milestones and applications.
+6. **Resume and Skills Tracker:** Manage resume versions and connect documented skills to journey milestones and career goals.
+7. **Containerization, deployment, testing, and CI/CD:** Add Docker/Compose, Cloud Run deployment, automated tests, and GitHub Actions after the core data and authorization flows are defined.
 
 ## Project Resources
 

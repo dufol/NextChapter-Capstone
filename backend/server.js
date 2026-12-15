@@ -30,6 +30,14 @@ app.get('/script.js', (req, res) => {
 	res.sendFile(path.join(frontendDirectory, 'script.js'));
 });
 
+app.get('/auth.js', (req, res) => {
+	res.sendFile(path.join(frontendDirectory, 'auth.js'));
+});
+
+app.get('/firebase-config.js', (req, res) => {
+	res.sendFile(path.join(frontendDirectory, 'firebase-config.js'));
+});
+
 const port = process.env.PORT || 8080;
 
 app.listen(port, () => {
