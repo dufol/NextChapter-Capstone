@@ -4,15 +4,18 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="theme-color" content="#f8f8f5">
-	<title>NextChapter — Your journey. Their inspiration.</title>
+	<title>NextChapter — Your journey. Their inspiration. The next generation.</title>
 	<link rel="stylesheet" href="style.css">
 </head>
 <body>
-	<div class="app">
+	<main class="auth-screen" id="authScreen" aria-live="polite">
+		<div class="auth-loading" role="status">Confirming your NextChapter account...</div>
+	</main>
+	<div class="app" id="app" hidden>
 		<header class="topbar">
 			<a class="brand" href="#home" aria-label="NextChapter home"><span class="brand-mark">nc</span><span class="brand-name">Next<span>Chapter</span></span></a>
 			<label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Search people, posts, topics..." aria-label="Search"></label>
-			<div class="top-actions"><button class="icon-btn" id="notificationsBtn" aria-label="Notifications" title="Notifications">♧</button><button class="icon-btn" id="messagesBtn" aria-label="Messages" title="Messages">✉</button><button class="user-mini" data-view="profile"><span class="avatar small">JD</span><span>Jordan Davis</span></button></div>
+			<div class="top-actions"><button class="icon-btn" id="notificationsBtn" aria-label="Notifications" title="Notifications">♧</button><button class="icon-btn" id="messagesBtn" aria-label="Messages" title="Messages">✉</button><button class="user-mini" data-view="profile"><span class="avatar small" id="userAvatar">NC</span><span id="userName">Student</span></button><button class="logout-btn" id="logoutBtn" type="button">Sign out</button></div>
 		</header>
 		<div class="layout">
 			<aside class="sidebar">
@@ -26,6 +29,6 @@
 		<nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation"></nav>
 	</div>
 	<div class="toast" id="toast" role="status" aria-live="polite"></div>
-	<script src="script.js"></script>
+	<script type="module" src="script.js"></script>
 </body>
 </html>

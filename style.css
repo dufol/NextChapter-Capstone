@@ -11,3 +11,27 @@
 .section-title-compact{margin-top:0}
 .search-empty{grid-column:1/-1}
 .footer-meta{font-size:10px;color:#a1a8a4;line-height:1.8;padding:0 4px}
+.app[hidden],.auth-screen[hidden]{display:none!important}
+.auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#e8f2eb 0,transparent 55%),var(--bg)}
+.auth-loading{color:var(--muted);font-size:14px}
+.auth-card{width:min(100%,470px);padding:34px;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.auth-heading{font-size:26px;letter-spacing:-.8px;line-height:1.2;margin:5px 0 8px}
+.auth-copy{font-size:13px;color:var(--muted);margin:0 0 21px}
+.auth-tagline{font-size:11px;color:#87918f;margin-top:24px;text-align:center}
+.auth-form{display:grid;gap:14px}
+.auth-field{display:grid;gap:6px;font-size:12px;font-weight:700;color:#5f6b6a}
+.auth-field input{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;color:var(--ink);outline:none}
+.auth-field input:focus{border-color:#98b9a7;box-shadow:0 0 0 3px #246b5910}
+.auth-submit{width:100%;padding:12px}
+.auth-links{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:17px;font-size:12px;color:#66746e}
+.auth-link{border:0;background:none;color:var(--green);font-weight:700;padding:4px 0}
+.auth-link:hover{text-decoration:underline}
+.auth-alert{padding:10px 12px;border-radius:10px;background:#fff0eb;color:#9a513c;font-size:12px;line-height:1.5;margin-bottom:14px}
+.auth-alert[hidden]{display:none}
+.auth-setup{background:#fff6e3;color:#7e6325}
+.auth-setup code{font-size:11px}
+.logout-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;color:#59656e;font-size:12px;font-weight:650}
+.logout-btn:hover{border-color:#b9c9bf;color:var(--green)}
+@media(max-width:760px){.auth-card{padding:26px 21px}.top-actions{gap:6px}.logout-btn{padding:7px 8px;font-size:11px}}
+.demo-notice{margin:0 0 14px;padding:10px 12px;border:1px solid #e8e9e5;border-radius:10px;background:#fff;color:#75808c;font-size:11px;line-height:1.55}
