@@ -47,13 +47,20 @@ Users will have control over the information they share with the student communi
 
 ## AI-Assisted Development
 
-GitHub Copilot and ChatGPT will be used to assist with code generation, debugging, testing, documentation, and deployment configuration. AI-generated code will be reviewed and tested before implementation.
+GitHub Copilot and ChatGPT assist with code generation, debugging, testing, and documentation. Examples from this containerization work include:
+
+- Generating the multi-stage Node.js 22 `Dockerfile`, including `npm ci --omit=dev`, explicit frontend file copies, and the non-root runtime user.
+- Creating `.dockerignore` rules for local dependencies, environment files, and private credential formats.
+- Creating `docker-compose.yml` with host port `8082` mapped to container port `8080` and a health check for `/api/health`.
+- Reviewing the Express entry point and validating the image, frontend/module routes, Firebase initialization, and health endpoint in the container.
+
+AI-generated changes are reviewed and tested before use.
 
 ## Current Implementation Status
 
 The project is an incremental MVP. The frontend currently contains an interactive prototype with sample community posts, profiles, journey milestones, and career advice. These samples are not real user content or Firestore records.
 
-- **Existing:** Responsive HTML/CSS/JavaScript interface, Express health endpoint, Firebase Email/Password authentication integration, and per-account browser storage for prototype interactions.
+- **Existing:** Responsive HTML/CSS/JavaScript interface, Express health endpoint, Firebase Email/Password authentication integration, per-account browser storage for prototype interactions, and a Node.js 22 Docker/Compose setup.
 - **Partially implemented:** Registration, login, logout, and password reset use Firebase Authentication after the Web App configuration is added to `firebase-config.js`. Demo posts, likes, and follows are temporary `localStorage` data on the current browser; they are not shared with the community or stored in Firestore.
 - **Planned:** Secure backend authorization, Firestore persistence, real community interactions, private journey milestones, application tracking, and deployment automation.
 
@@ -71,6 +78,29 @@ The project is an incremental MVP. The frontend currently contains an interactiv
 4. Open `http://localhost:8080`. The app checks Firebase Authentication state before showing the prototype. The backend health endpoint is `http://localhost:8080/api/health`.
 
 The app does not initialize Firebase Admin or use Firestore yet. Firebase client authentication alone does not authorize protected Express endpoints or replace Firestore security rules.
+
+### Docker Build and Local Run
+
+Docker and Docker Compose are used to run the single Express service, which serves both the frontend and API.
+
+```sh
+docker compose up --build -d
+docker compose ps
+curl http://localhost:8082/api/health
+```
+
+Open `http://localhost:8082` to use the app. Compose maps host port `8082` to container port `8080`, avoiding the existing local server on port `8080`. View logs with `docker compose logs -f nextchapter` and stop the container with `docker compose down`.
+
+To build and run the image directly instead of using Compose:
+
+```sh
+docker build -t nextchapter-app:local .
+docker run --rm -p 8082:8080 -e PORT=8080 nextchapter-app:local
+```
+
+The multi-stage `Dockerfile` uses Node.js 22, runs `npm ci --omit=dev` for production dependencies, copies only the server and required frontend files, and runs as the non-root `node` user. The container defaults to port `8080`; Cloud Run can supply its `PORT` environment variable. Firebase Web SDK configuration remains in `firebase-config.js` and is public client configuration, not a private key. Do not add service-account credentials or `.env` files to the image. `.dockerignore` excludes those files and local dependencies.
+
+Container checks on this branch: the image builds successfully; the Compose service responds on host port `8082`; `/api/health` returns `{"status":"healthy","application":"NextChapter"}`; frontend and Firebase module routes respond; Firebase Authentication initializes using the configured Web SDK; and the runtime user is non-root.
 
 ### Recommended Future Branches
 
