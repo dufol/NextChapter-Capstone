@@ -2,11 +2,25 @@
 
 **Your journey. Their inspiration. The next generation.**
 
+## Live Application and Project Links
+
+- **Live application:** [https://nextchapter-966173512445.us-central1.run.app](https://nextchapter-966173512445.us-central1.run.app)
+- **Health endpoint:** [https://nextchapter-966173512445.us-central1.run.app/api/health](https://nextchapter-966173512445.us-central1.run.app/api/health)
+- **GitHub repository:** [dufol/NextChapter-Capstone](https://github.com/dufol/NextChapter-Capstone)
+- **Jira backlog:** [NextChapter project board](https://ldufo54.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog)
+- **Confluence:** [NextChapter project space](https://ldufo54.atlassian.net/wiki/spaces/NC/overview?homepageId=655536)
+
+## Unit 12 MVP Summary
+
+The Unit 12 milestone delivered a working, manually deployed Cloud Run MVP. It combines the existing responsive frontend, a Node.js/Express service and health endpoint, Firebase Email/Password authentication, and a Docker image built from the repository's Dockerfile. The deployed service and its health endpoint are live at the links above.
+
+The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, shared multi-user community data, or automated CI/CD. Those are planned development tasks, not completed features.
+
 ## Project Description
 
-NextChapter is a student community and career development application designed to help college students and recent graduates connect, share experiences, celebrate achievements, and manage their academic and professional journeys.
+NextChapter is a student community and career development application designed to help college students and recent graduates document growth, connect with others, share experiences, celebrate achievements, and prepare for life after college.
 
-This project builds upon an existing frontend application that I previously developed using GitHub Copilot. For my capstone project, I plan to expand NextChapter into a full-stack web application that combines student networking with career management tools.
+This project builds upon an existing frontend application developed with GitHub Copilot. The capstone work incrementally adds authentication, a Node.js and Express backend, containerization, and an initial cloud deployment. The longer-term goal is a full-stack application combining supportive student community features with personal career-development tools.
 
 ## Core Features
 
@@ -17,25 +31,23 @@ This project builds upon an existing frontend application that I previously deve
 
 ## Minimum Viable Product (MVP)
 
-- User registration and secure authentication.
-- Application navigation.
-- Creating and viewing community posts.
-- Basic job and internship tracking.
-- Persistent database storage.
-- Docker containerization and initial cloud deployment.
+- **Implemented:** Firebase Email/Password registration, login, logout, password reset, and authentication-state handling in the frontend.
+- **Implemented:** Responsive application navigation, an Express health endpoint, Docker containerization, and an initial Cloud Run deployment.
+- **Prototype only:** Sample community content and browser-local post, saved-post, profile, and interaction data.
+- **Not implemented yet:** Persistent database storage, real shared community posts, server-side authorization, and a working job and internship tracker.
 
-Additional features will be implemented in later sprints.
+Additional application features and secure data persistence are planned for later development.
 
 ## Planned Technology Stack
 
 - **Frontend:** HTML, CSS, and JavaScript
 - **Backend:** Node.js and Express.js
-- **Database:** Cloud Firestore
-- **Authentication:** Firebase Authentication
-- **Testing:** Jest and Supertest
+- **Database:** Cloud Firestore (planned; not currently integrated)
+- **Authentication:** Firebase Authentication (client-side integration implemented; backend authorization remains planned)
+- **Testing:** Jest and Supertest (planned)
 - **Containerization:** Docker and Docker Compose
-- **CI/CD:** GitHub Actions
-- **Deployment:** Google Cloud Run
+- **CI/CD:** GitHub Actions (planned; no automated deployment pipeline yet)
+- **Deployment:** Google Cloud Run (initial manual source deployment completed)
 - **Version Control:** Git and GitHub
 - **Project Management:** Jira
 - **Documentation:** Confluence
@@ -43,16 +55,30 @@ Additional features will be implemented in later sprints.
 
 ## Privacy and Security
 
-Users will have control over the information they share with the student community. Personal career goals, job applications, resume information, and skills records will remain private and accessible only to authorized users.
+The product is intended to give users control over information shared with the community. The current prototype is not a secure data platform: some demo interactions are stored in browser `localStorage`, scoped by Firebase user ID, and are not synchronized between devices. There is no Firestore persistence or server-side verification of Firebase ID tokens. Do not treat the prototype's local data or UI as an authorization boundary. Private career goals, applications, resume information, and skills data still require secure backend authorization and database rules before they can be considered private.
 
 ## AI-Assisted Development
 
-GitHub Copilot and ChatGPT assist with code generation, debugging, testing, and documentation. Examples from this containerization work include:
+GitHub Copilot and ChatGPT assisted with implementation, debugging, validation planning, and documentation. Examples of AI-assisted code in the repository include:
 
-- Generating the multi-stage Node.js 22 `Dockerfile`, including `npm ci --omit=dev`, explicit frontend file copies, and the non-root runtime user.
-- Creating `.dockerignore` rules for local dependencies, environment files, and private credential formats.
-- Creating `docker-compose.yml` with host port `8082` mapped to container port `8080` and a health check for `/api/health`.
-- Reviewing the Express entry point and validating the image, frontend/module routes, Firebase initialization, and health endpoint in the container.
+- The Express health handler in `backend/server.js`:
+
+  ```js
+  app.get('/api/health', (req, res) => {
+    res.json({ status: 'healthy', application: 'NextChapter' });
+  });
+  ```
+
+- The account-scoped browser storage key in `script.js`, which keeps prototype data separated by signed-in user ID:
+
+  ```js
+  const storageKey = (key) => `nextchapter-${currentUser.uid}-${key}`;
+  ```
+
+- The multi-stage Node.js 22 `Dockerfile`, including `npm ci --omit=dev`, explicit copies of the required frontend files, and the non-root `node` runtime user.
+- `.dockerignore` rules excluding local dependencies, environment files, and private credential formats, and `docker-compose.yml` mapping host port `8082` to container port `8080` with a health check.
+
+GitHub Copilot supported in-editor code completion and implementation refinement. ChatGPT helped break down the project tasks, reason through the Firebase initialization failure, review containerization and deployment choices, and draft testing and documentation. The Firebase initialization issue was diagnosed as a stale local Express process serving an older route table; restarting the server loaded the updated explicit JavaScript module routes. AI-assisted output was checked against the repository and tested rather than treated as automatically correct.
 
 AI-generated changes are reviewed and tested before use.
 
@@ -60,13 +86,24 @@ AI-generated changes are reviewed and tested before use.
 
 The project is an incremental MVP. The frontend currently contains an interactive prototype with sample community posts, profiles, journey milestones, and career advice. These samples are not real user content or Firestore records.
 
-- **Existing:** Responsive HTML/CSS/JavaScript interface, Express health endpoint, Firebase Email/Password authentication integration, per-account browser storage for prototype interactions, and a Node.js 22 Docker/Compose setup.
-- **Partially implemented:** Registration, login, logout, and password reset use Firebase Authentication after the Web App configuration is added to `firebase-config.js`. Demo posts, likes, and follows are temporary `localStorage` data on the current browser; they are not shared with the community or stored in Firestore.
-- **Planned:** Secure backend authorization, Firestore persistence, real community interactions, private journey milestones, application tracking, and deployment automation.
+- **Existing:** Responsive HTML/CSS/JavaScript interface and application navigation; Express `/api/health` endpoint; Firebase Email/Password client authentication; account-UID-scoped browser storage for prototype interactions; Node.js 22 Docker/Compose setup; initial Cloud Run service.
+- **Partially implemented:** Registration, login, logout, and password reset are wired to Firebase Authentication when the Firebase Web App configuration is present in `firebase-config.js`. The feed, saved posts, profile editing, and interactions operate on sample content and temporary browser storage; they are not shared across users or persisted to Firestore. The My Journey and Career pages are illustrative experiences, not a persisted milestone timeline or personalized career dashboard.
+- **Planned:** Server-side token verification and authorization, Firestore integration and security rules, real shared community features, private journey milestones, job and internship tracking, and automated testing and CI/CD.
+
+### Completed Development Milestones
+
+The following pull requests have been merged into `main`:
+
+1. [PR #1 — Frontend foundation](https://github.com/dufol/NextChapter-Capstone/pull/1): brought the existing NextChapter frontend into the capstone repository.
+2. [PR #2 — Express backend](https://github.com/dufol/NextChapter-Capstone/pull/2): established the Express service, explicit frontend routes, and API health endpoint.
+3. [PR #3 — Firebase authentication](https://github.com/dufol/NextChapter-Capstone/pull/3): added the client-side registration, sign-in, sign-out, password-reset, and authentication-state flows, with account-scoped prototype storage.
+4. [PR #4 — Docker containerization](https://github.com/dufol/NextChapter-Capstone/pull/4): added the production Docker image, `.dockerignore`, and local Docker Compose setup.
+
+After these code milestones, the service was manually deployed to Cloud Run for the Unit 12 MVP. The deployment was performed from Cloud Shell and is not an automated CI/CD pipeline.
 
 ### Run Locally
 
-1. Replace the placeholder values in `firebase-config.js` with the Firebase **Web App** configuration from Project settings. This browser configuration is public; do not put service-account credentials or private keys in the frontend.
+1. Confirm `firebase-config.js` contains the Firebase **Web App** configuration from Project settings. This browser configuration is public; do not put service-account credentials or private keys in the frontend.
 2. Confirm Email/Password sign-in is enabled in Firebase Authentication.
 3. From the repository root, run:
 
@@ -78,6 +115,59 @@ The project is an incremental MVP. The frontend currently contains an interactiv
 4. Open `http://localhost:8080`. The app checks Firebase Authentication state before showing the prototype. The backend health endpoint is `http://localhost:8080/api/health`.
 
 The app does not initialize Firebase Admin or use Firestore yet. Firebase client authentication alone does not authorize protected Express endpoints or replace Firestore security rules.
+
+### Google Cloud Run Deployment
+
+The initial deployment uses Google Cloud project `nextchapter-capstone` and Cloud Run service `nextchapter` in `us-central1`. It was deployed manually from Cloud Shell using source deployment; Cloud Build built the source using the repository's existing `Dockerfile`, with Artifact Registry used for the built image.
+
+Current deployment configuration:
+
+| Setting | Value |
+| --- | --- |
+| Service URL | [https://nextchapter-966173512445.us-central1.run.app](https://nextchapter-966173512445.us-central1.run.app) |
+| Health endpoint | [https://nextchapter-966173512445.us-central1.run.app/api/health](https://nextchapter-966173512445.us-central1.run.app/api/health) |
+| Project / service | `nextchapter-capstone` / `nextchapter` |
+| Region / revision | `us-central1` / `nextchapter-00001-jj4` |
+| Traffic | 100% to the deployed revision |
+| Container port | `8080` (Cloud Run provides the `PORT` environment variable) |
+| Memory / CPU | `512 MiB` / `1` vCPU |
+| Minimum / maximum instances | `0` / `2` |
+
+Example commands for a subsequent **manual** source deployment from the repository root in Cloud Shell:
+
+```sh
+gcloud config set project nextchapter-capstone
+
+gcloud run deploy nextchapter \
+  --source . \
+  --region us-central1 \
+  --port 8080 \
+  --memory 512Mi \
+  --cpu 1 \
+  --min-instances 0 \
+  --max-instances 2 \
+  --allow-unauthenticated
+```
+
+`gcloud run deploy --source .` invokes the source build flow; Cloud Build builds the application using the repository's `Dockerfile`, and the build image is stored in Artifact Registry. The command above is provided for reproducibility; it has not been run as part of this README update. To inspect the service URL and check its health:
+
+```sh
+gcloud run services describe nextchapter \
+  --region us-central1 \
+  --format='value(status.url)'
+
+curl -i https://nextchapter-966173512445.us-central1.run.app/api/health
+```
+
+The health endpoint returned HTTP 200 with `{"status":"healthy","application":"NextChapter"}` when checked. The project owner also manually verified the deployed application navigation and pages. These are manual smoke checks, not an automated browser test suite.
+
+#### Deployment Challenges and Resolutions
+
+- **Firebase initialization error:** The local browser displayed “Sign-in is temporarily unavailable” because the process on port `8080` was an older Express server that did not have the new explicit `/auth.js` and `/firebase-config.js` routes. Restarting Express loaded the current routes and resolved the module-loading problem; authentication was not bypassed.
+- **Google Cloud CLI unavailable locally:** The local development environment did not have a usable `gcloud` CLI, so the source deployment was run manually from Google Cloud Shell instead.
+- **Initial billing configuration:** Google Cloud billing had to be configured for the project before the Cloud Build, Artifact Registry, and Cloud Run deployment flow could complete.
+
+The Firebase Web App configuration in `firebase-config.js` is client-side configuration, not a service-account credential. Do not add Firebase Admin private keys or other service-account credentials to the frontend, Docker image, or repository.
 
 ### Docker Build and Local Run
 
@@ -100,26 +190,27 @@ docker run --rm -p 8082:8080 -e PORT=8080 nextchapter-app:local
 
 The multi-stage `Dockerfile` uses Node.js 22, runs `npm ci --omit=dev` for production dependencies, copies only the server and required frontend files, and runs as the non-root `node` user. The container defaults to port `8080`; Cloud Run can supply its `PORT` environment variable. Firebase Web SDK configuration remains in `firebase-config.js` and is public client configuration, not a private key. Do not add service-account credentials or `.env` files to the image. `.dockerignore` excludes those files and local dependencies.
 
-Container checks on this branch: the image builds successfully; the Compose service responds on host port `8082`; `/api/health` returns `{"status":"healthy","application":"NextChapter"}`; frontend and Firebase module routes respond; Firebase Authentication initializes using the configured Web SDK; and the runtime user is non-root.
+Local container checks: the image built successfully with `npm ci --omit=dev` and npm reported zero vulnerabilities. The Compose service became healthy on host port `8082`; `/api/health` returned `{"status":"healthy","application":"NextChapter"}`; the frontend, CSS, application scripts, and Firebase module routes returned HTTP 200; backend file paths were not served; and the runtime used the non-root `node` user. Browser checks confirmed that Firebase SDK 13.5.0 modules loaded and the sign-in interface initialized without browser console errors.
 
-### Recommended Future Branches
+### Unit 14 and Future Improvements
 
-Prioritized development beyond this authentication branch:
+Prioritized work for the next development milestone:
 
-1. **Secure backend authorization and Firestore integration:** Verify Firebase ID tokens on protected API routes and enforce per-user access in Firestore security rules before persisting private data.
-2. **Student Community:** Replace sample feed content with moderated, persistent student posts and supportive interactions.
-3. **My Journey:** Add private-by-default milestones, reflections, skills, and goals with intentional sharing controls.
+1. **Secure backend authorization and Firestore integration:** Verify Firebase ID tokens on protected API routes and enforce per-user access with Firestore security rules before storing private data.
+2. **Student Community:** Replace demo feed content with persistent, shared student posts and supportive interactions, with appropriate moderation and safe rendering.
+3. **My Journey:** Build a personal, private-by-default timeline for milestones, reflections, skills, and goals, with intentional sharing controls.
 4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
-5. **Career Dashboard:** Summarize a student's goals and progress using their own saved milestones and applications.
-6. **Resume and Skills Tracker:** Manage resume versions and connect documented skills to journey milestones and career goals.
-7. **Containerization, deployment, testing, and CI/CD:** Add Docker/Compose, Cloud Run deployment, automated tests, and GitHub Actions after the core data and authorization flows are defined.
+5. **Career Dashboard and Resume/Skills Tracker:** Connect goals and progress to milestones, applications, skills, and resume versions.
+6. **Automated quality and delivery:** Add focused automated tests (including API tests), GitHub Actions CI, and a controlled deployment workflow. The current Cloud Run deployment is manual; automated CI/CD is not implemented.
+7. **Operational readiness:** Establish suitable monitoring, billing alerts, and a test/staging workflow before expanding usage.
 
 ## Project Resources
 
 - **Jira Project:** [NextChapter Project](https://ldufo54.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog)
 
 - **Confluence Documentation:** [NextChapter Project Documentation](https://ldufo54.atlassian.net/wiki/spaces/NC/pages/720897/Project+Overview)
-- **Live Application:** Pending deployment
+- **GitHub Repository:** [dufol/NextChapter-Capstone](https://github.com/dufol/NextChapter-Capstone)
+- **Live Application:** [NextChapter on Cloud Run](https://nextchapter-966173512445.us-central1.run.app)
 
 ## Developer
 
