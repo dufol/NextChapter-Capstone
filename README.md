@@ -14,7 +14,7 @@
 
 The Unit 12 milestone delivered a working, manually deployed Cloud Run MVP. It combines the existing responsive frontend, a Node.js/Express service and health endpoint, Firebase Email/Password authentication, and a Docker image built from the repository's Dockerfile. The deployed service and its health endpoint are live at the links above.
 
-The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, shared multi-user community data, or automated CI/CD. Those are planned development tasks, not completed features.
+The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, or shared multi-user community data. GitHub Actions is configured for backend CI and main-branch Cloud Run deployment; the deployment workflow still needs a successful remote run to validate its Google Cloud integration.
 
 ## Project Description
 
@@ -46,7 +46,7 @@ Additional application features and secure data persistence are planned for late
 - **Authentication:** Firebase Authentication (client-side integration implemented; backend authorization remains planned)
 - **Testing:** Jest and Supertest (backend test suite implemented)
 - **Containerization:** Docker and Docker Compose
-- **CI/CD:** GitHub Actions (planned; no automated deployment pipeline yet)
+- **CI/CD:** GitHub Actions (backend test CI and main-branch deployment workflow configured; remote deployment verification pending)
 - **Deployment:** Google Cloud Run (initial manual source deployment completed)
 - **Version Control:** Git and GitHub
 - **Project Management:** Jira
@@ -131,9 +131,67 @@ Authentication-related coverage is intentionally limited to verifying that the e
 
 GitHub Copilot assisted with outlining the Supertest cases, generating route and access-control regression checks, and iterating on malformed-JSON and CORS parsing tests after running Jest. The final tests were reviewed against the current Express routes and run locally; no test relies on Copilot or network services at execution time.
 
+### Continuous Integration (SCRUM-64)
+
+The GitHub Actions workflow at `.github/workflows/ci-cd.yml` runs the backend Jest/Supertest suite on pushes to all branches and pull requests targeting `main`. It uses an Ubuntu runner with Node.js 22, caches npm dependencies using `backend/package-lock.json`, installs with `npm ci` in `backend`, and runs `npm test`. A failing test exits non-zero and prevents deployment.
+
+To see results, open the repository's **Actions** tab and select **NextChapter CI/CD**. Pull requests and non-main branch pushes run tests only. The deployment job depends on successful tests and is limited to pushes to `refs/heads/main`.
+
+GitHub Copilot assisted with drafting the trigger and job structure, selecting the lockfile-based npm cache path and backend working directory, and checking the test job's read-only permissions. The workflow was checked against the existing local npm scripts and tests.
+
+### Continuous Deployment to Cloud Run (SCRUM-65 / SCRUM-66)
+
+The existing workflow extends the test job with a separate production deployment job. It uses the existing root `Dockerfile` and Cloud Run service; it does not create another service, change the public access policy, change IAM, or configure Firestore.
+
+#### Deployment configuration
+
+These GitHub Actions **repository variables** are read by the deployment job:
+
+| Variable | Configured value or purpose |
+| --- | --- |
+| `GCP_PROJECT_ID` | `nextchapter-capstone` |
+| `GCP_REGION` | `us-central1` |
+| `GCP_SERVICE_ACCOUNT` | Email address of the dedicated deployment service account |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full Google Cloud Workload Identity Provider resource name |
+| `GCP_ARTIFACT_REPOSITORY` | `cloud-run-source-deploy` |
+| `GCP_CLOUD_RUN_SERVICE` | `nextchapter` |
+
+The workflow uses `actions/checkout@v7.0.1`, `actions/setup-node@v7.2.0`, `google-github-actions/auth@v3.1.0`, and `google-github-actions/setup-gcloud@v3.0.1`. These action versions use the Node.js 24 action runtime to avoid the Node.js 20 deprecation warning. The application and test runtime remains Node.js 22.
+
+#### Authentication and deployment flow
+
+1. The test job must pass before deployment can start.
+2. The deployment job runs only for a push to `main`. Its permissions are limited to `contents: read` and `id-token: write`; the test job only has `contents: read`. A production concurrency group prevents overlapping workflow deployments.
+3. `google-github-actions/auth` exchanges GitHub's short-lived OIDC identity for Google Cloud credentials through the configured Workload Identity Federation provider and deployment service account. No permanent service-account key is used. The auth action removes its temporary credential file after the job.
+4. The workflow configures Docker authentication for `${GCP_REGION}-docker.pkg.dev`, builds the existing root `Dockerfile` for `linux/amd64`, and pushes `us-central1-docker.pkg.dev/nextchapter-capstone/cloud-run-source-deploy/nextchapter:<commit-sha>`.
+5. Before deployment, it confirms the existing service is present and captures its current serving revision, revision traffic percentages, and a private fingerprint of the runtime environment, service account, port, CPU/memory, and scaling settings. The fingerprint is not printed because environment values may be sensitive.
+6. It creates a tagged candidate revision with no production traffic. The candidate's `/api/health` endpoint is retried and must return both `status: healthy` and `application: NextChapter`. Runtime settings are compared with the captured fingerprint before any traffic promotion.
+7. Once the candidate passes, traffic is moved to the new revision and the public service URL is checked again. The temporary candidate tag is removed. If candidate or production health verification fails after the candidate exists, the workflow restores the captured revision traffic allocation and removes the candidate tag.
+
+The deployment uses no `--allow-unauthenticated` or `--no-allow-unauthenticated` flag, so it does not change the service's invoker IAM policy. It also omits environment, service-account, port, resources, and scaling overrides; the workflow checks these settings before promoting traffic. Generated `gha-creds-*.json` files are ignored by both Git and Docker.
+
+#### Operating and troubleshooting deployments
+
+- Merge the change to `main`; the successful push workflow is the deployment trigger. Pull requests never authenticate to Google Cloud or deploy.
+- Follow the **Deploy production to Cloud Run** job in the repository's Actions tab. Confirm the image tag in Artifact Registry uses the triggering commit SHA.
+- A missing-variable error means one of the six repository variables above is unset. Authentication failures should be investigated by checking the configured Workload Identity Provider trust conditions for this repository's `main` branch and the existing service-account binding; this workflow does not modify IAM.
+- An image push failure usually means the configured region/repository or the deployment service account's existing Artifact Registry access is incorrect. A service lookup failure means the service or region variables do not identify the existing Cloud Run service; the workflow stops rather than intentionally creating a new service.
+- If health checks fail, the Actions log reports the failed attempt and runs traffic rollback. Check Cloud Run revision logs and the health endpoint before retrying. If automatic rollback itself fails, use the captured previous revision/percentages from the deployment log:
+
+  ```sh
+  gcloud run services update-traffic nextchapter \
+    --project nextchapter-capstone \
+    --region us-central1 \
+    --to-revisions="PREVIOUS_REVISION=100"
+  ```
+
+  For a previously split allocation, pass every captured `REVISION=PERCENT` pair, with percentages totaling 100. The rollback changes revision traffic only; it does not change service IAM.
+
+GitHub Copilot assisted with extending the existing test-only workflow rather than adding a second workflow; gating the deployment job on successful tests and `main` pushes; limiting OIDC permissions to deployment; and drafting the SHA-tagged Buildx image, candidate health retries, runtime-setting fingerprint, traffic promotion, and rollback steps. The action versions and command options were checked against their manifests and Cloud Run CLI documentation. The remote deployment workflow has **not** been run from this local change, so its WIF/IAM bindings, registry access, and Cloud Run behavior still require confirmation in GitHub Actions.
+
 ### Google Cloud Run Deployment
 
-The initial deployment uses Google Cloud project `nextchapter-capstone` and Cloud Run service `nextchapter` in `us-central1`. It was deployed manually from Cloud Shell using source deployment; Cloud Build built the source using the repository's existing `Dockerfile`, with Artifact Registry used for the built image.
+The initial deployment used Google Cloud project `nextchapter-capstone` and Cloud Run service `nextchapter` in `us-central1`. It was deployed manually from Cloud Shell using source deployment; Cloud Build built the source using the repository's existing `Dockerfile`, with Artifact Registry used for the built image. Future main-branch updates are configured to use the GitHub Actions container-image workflow described above.
 
 Current deployment configuration:
 
@@ -216,7 +274,7 @@ Prioritized work for the next development milestone:
 3. **My Journey:** Build a personal, private-by-default timeline for milestones, reflections, skills, and goals, with intentional sharing controls.
 4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
 5. **Career Dashboard and Resume/Skills Tracker:** Connect goals and progress to milestones, applications, skills, and resume versions.
-6. **Automated quality and delivery:** Expand tests to cover authenticated browser behavior and future API integrations; add GitHub Actions CI and a controlled deployment workflow. The current Cloud Run deployment is manual; automated CI/CD is not implemented.
+6. **Automated quality and delivery:** Expand tests to cover authenticated browser behavior and future API integrations; validate the new main-branch deployment workflow in GitHub Actions and monitor its rollback path. Backend test CI is implemented; the container-based Cloud Run deployment workflow is configured but has not yet been remotely verified.
 7. **Operational readiness:** Establish suitable monitoring, billing alerts, and a test/staging workflow before expanding usage.
 
 ## Project Resources

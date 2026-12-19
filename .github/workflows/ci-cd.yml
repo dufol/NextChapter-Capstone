@@ -1,0 +1,319 @@
+# AI-assisted: keep CI on every branch, but isolate production credentials to main-branch deployments.
+name: NextChapter CI/CD
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Run automated tests
+        run: npm test
+        working-directory: backend
+
+  deploy-production:
+    name: Deploy production to Cloud Run
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: backend-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: nextchapter-cloud-run-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      GCP_CLOUD_RUN_SERVICE: ${{ vars.GCP_CLOUD_RUN_SERVICE }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate deployment variables
+        run: |
+          set -euo pipefail
+          if [[ -z "$GCP_PROJECT_ID" || -z "$GCP_REGION" || -z "$GCP_SERVICE_ACCOUNT" \
+            || -z "$GCP_WORKLOAD_IDENTITY_PROVIDER" || -z "$GCP_ARTIFACT_REPOSITORY" \
+            || -z "$GCP_CLOUD_RUN_SERVICE" ]]; then
+            echo "One or more required GCP repository variables are missing." >&2
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud with Workload Identity Federation
+        uses: google-github-actions/auth@v3.1.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          cleanup_credentials: true
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3.0.1
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Authenticate Docker and build/push linux/amd64 image
+        id: build_image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REGISTRY="${GCP_REGION}-docker.pkg.dev"
+          IMAGE_URI="${REGISTRY}/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPOSITORY}/${GCP_CLOUD_RUN_SERVICE}:${IMAGE_TAG}"
+
+          gcloud auth configure-docker "$REGISTRY" --quiet
+          docker buildx create --name nextchapter-ci --driver docker-container --use
+          docker buildx inspect --bootstrap
+          docker buildx build \
+            --platform linux/amd64 \
+            --file Dockerfile \
+            --tag "$IMAGE_URI" \
+            --push \
+            .
+
+          printf 'IMAGE_URI=%s\n' "$IMAGE_URI" >> "$GITHUB_ENV"
+
+      - name: Capture current service configuration and traffic
+        id: snapshot
+        run: |
+          set -euo pipefail
+
+          if ! SERVICE_STATE="$(gcloud run services describe "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format=json)"; then
+            echo "The existing Cloud Run service was not found; refusing to create a service." >&2
+            exit 1
+          fi
+
+          PREVIOUS_TRAFFIC="$(jq -er '
+            [.status.traffic[]?
+              | select(.revisionName != null and (.percent // 0) > 0)
+              | "\(.revisionName)=\(.percent)"]
+            | join(",")
+            | select(length > 0)
+          ' <<< "$SERVICE_STATE")"
+          PREVIOUS_REVISION="$(jq -er '
+            [.status.traffic[]?
+              | select(.revisionName != null and (.percent // 0) > 0)]
+            | max_by(.percent)
+            | .revisionName
+          ' <<< "$SERVICE_STATE")"
+
+          if ! jq -e '
+            [.status.traffic[]?
+              | select(.revisionName != null and (.percent // 0) > 0)
+              | .percent]
+            | add == 100
+          ' <<< "$SERVICE_STATE" >/dev/null; then
+            echo "Could not capture a complete, revision-based traffic allocation." >&2
+            exit 1
+          fi
+
+          # AI-assisted safeguard: fingerprint runtime settings without logging environment values.
+          RUNTIME_FINGERPRINT="$(jq -S -c '
+            .spec.template as $template
+            | {
+                serviceAccountName: ($template.spec.serviceAccountName // ""),
+                environment: (($template.spec.containers[0].env // []) | sort_by(.name)),
+                ports: (($template.spec.containers[0].ports // []) | sort_by(.containerPort)),
+                resources: ($template.spec.containers[0].resources // {}),
+                revisionScaling: ($template.scaling // {}),
+                serviceScaling: (.spec.scaling // {}),
+                scalingAnnotations: (
+                  ($template.metadata.annotations // {})
+                  | with_entries(select(.key | startswith("autoscaling.knative.dev/")))
+                )
+              }
+          ' <<< "$SERVICE_STATE" | sha256sum | cut -d' ' -f1)"
+          printf '%s' "$RUNTIME_FINGERPRINT" > "$RUNNER_TEMP/nextchapter-runtime.sha256"
+
+          printf 'previous_revision=%s\n' "$PREVIOUS_REVISION" >> "$GITHUB_OUTPUT"
+          printf 'previous_traffic=%s\n' "$PREVIOUS_TRAFFIC" >> "$GITHUB_OUTPUT"
+          echo "Captured current serving revision: $PREVIOUS_REVISION"
+          echo "Captured previous traffic allocation: $PREVIOUS_TRAFFIC"
+
+      - name: Deploy tagged revision without production traffic
+        run: |
+          set -euo pipefail
+          REVISION_TAG="ci-${GITHUB_SHA}"
+          gcloud run deploy "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --image "$IMAGE_URI" \
+            --no-traffic \
+            --tag "$REVISION_TAG" \
+            --quiet
+
+      - name: Verify candidate revision and runtime configuration
+        id: candidate
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REVISION_TAG="ci-${IMAGE_TAG}"
+          SERVICE_STATE="$(gcloud run services describe "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format=json)"
+
+          NEW_REVISION="$(jq -er --arg tag "$REVISION_TAG" '
+            .status.traffic[]
+            | select(.tag == $tag)
+            | .revisionName
+          ' <<< "$SERVICE_STATE")"
+          CANDIDATE_URL="$(jq -er --arg tag "$REVISION_TAG" '
+            .status.traffic[]
+            | select(.tag == $tag)
+            | .url
+          ' <<< "$SERVICE_STATE")"
+
+          printf 'new_revision=%s\n' "$NEW_REVISION" >> "$GITHUB_OUTPUT"
+          printf 'candidate_url=%s\n' "$CANDIDATE_URL" >> "$GITHUB_OUTPUT"
+
+          # Keep this projection aligned with the pre-deployment fingerprint.
+          CURRENT_FINGERPRINT="$(jq -S -c '
+            .spec.template as $template
+            | {
+                serviceAccountName: ($template.spec.serviceAccountName // ""),
+                environment: (($template.spec.containers[0].env // []) | sort_by(.name)),
+                ports: (($template.spec.containers[0].ports // []) | sort_by(.containerPort)),
+                resources: ($template.spec.containers[0].resources // {}),
+                revisionScaling: ($template.scaling // {}),
+                serviceScaling: (.spec.scaling // {}),
+                scalingAnnotations: (
+                  ($template.metadata.annotations // {})
+                  | with_entries(select(.key | startswith("autoscaling.knative.dev/")))
+                )
+              }
+          ' <<< "$SERVICE_STATE" | sha256sum | cut -d' ' -f1)"
+          EXPECTED_FINGERPRINT="$(cat "$RUNNER_TEMP/nextchapter-runtime.sha256")"
+
+          if [[ "$CURRENT_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+            echo "Runtime environment, identity, port, resource, or scaling settings changed; refusing traffic promotion." >&2
+            exit 1
+          fi
+
+      - name: Verify candidate health
+        env:
+          CANDIDATE_URL: ${{ steps.candidate.outputs.candidate_url }}
+        run: |
+          set -euo pipefail
+          HEALTH_URL="${CANDIDATE_URL%/}/api/health"
+
+          for attempt in {1..12}; do
+            if response="$(curl --fail --silent --show-error --max-time 10 "$HEALTH_URL")" \
+              && jq -e '.status == "healthy" and .application == "NextChapter"' >/dev/null <<< "$response"; then
+              echo "Candidate health check passed."
+              exit 0
+            fi
+            echo "Candidate health check failed (attempt $attempt/12); retrying." >&2
+            sleep 5
+          done
+
+          echo "Candidate did not return the expected healthy response." >&2
+          exit 1
+
+      - name: Promote revision and verify production health
+        env:
+          NEW_REVISION: ${{ steps.candidate.outputs.new_revision }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REVISION_TAG="ci-${IMAGE_TAG}"
+
+          gcloud run services update-traffic "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --to-revisions="${NEW_REVISION}=100" \
+            --remove-tags="$REVISION_TAG" \
+            --quiet
+
+          SERVICE_URL="$(gcloud run services describe "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format='value(status.url)')"
+          HEALTH_URL="${SERVICE_URL%/}/api/health"
+
+          for attempt in {1..12}; do
+            if response="$(curl --fail --silent --show-error --max-time 10 "$HEALTH_URL")" \
+              && jq -e '.status == "healthy" and .application == "NextChapter"' >/dev/null <<< "$response"; then
+              echo "Production health check passed."
+              exit 0
+            fi
+            echo "Production health check failed (attempt $attempt/12); retrying." >&2
+            sleep 5
+          done
+
+          echo "Production did not return the expected healthy response." >&2
+          exit 1
+
+      - name: Restore previous traffic after deployment failure
+        if: ${{ failure() && steps.snapshot.outputs.previous_traffic != '' && steps.build_image.outcome == 'success' }}
+        env:
+          PREVIOUS_REVISION: ${{ steps.snapshot.outputs.previous_revision }}
+          PREVIOUS_TRAFFIC: ${{ steps.snapshot.outputs.previous_traffic }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          REVISION_TAG="ci-${IMAGE_TAG}"
+          echo "Restoring traffic to the previous allocation led by $PREVIOUS_REVISION."
+          gcloud run services update-traffic "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --to-revisions="$PREVIOUS_TRAFFIC" \
+            --quiet
+
+          SERVICE_STATE="$(gcloud run services describe "$GCP_CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format=json)"
+          if jq -e --arg tag "$REVISION_TAG" '
+            [.status.traffic[]? | select(.tag == $tag)] | length > 0
+          ' <<< "$SERVICE_STATE" >/dev/null; then
+            gcloud run services update-traffic "$GCP_CLOUD_RUN_SERVICE" \
+              --project "$GCP_PROJECT_ID" \
+              --region "$GCP_REGION" \
+              --remove-tags="$REVISION_TAG" \
+              --quiet
+          fi
+
+      - name: Remove temporary deployment fingerprint
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nextchapter-runtime.sha256"

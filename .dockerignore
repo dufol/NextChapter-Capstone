@@ -21,3 +21,5 @@ coverage
 **/*.key
 **/*.p12
 **/*.pfx
+gha-creds-*.json
+**/gha-creds-*.json
