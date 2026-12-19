@@ -14,7 +14,7 @@
 
 The Unit 12 milestone delivered a working, manually deployed Cloud Run MVP. It combines the existing responsive frontend, a Node.js/Express service and health endpoint, Firebase Email/Password authentication, and a Docker image built from the repository's Dockerfile. The deployed service and its health endpoint are live at the links above.
 
-The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, shared multi-user community data, or automated CI/CD. Those are planned development tasks, not completed features.
+The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, shared multi-user community data, or automated deployment. Backend test CI is now configured; cloud deployment remains manual. These incomplete application features and deployment automation are planned work.
 
 ## Project Description
 
@@ -46,7 +46,7 @@ Additional application features and secure data persistence are planned for late
 - **Authentication:** Firebase Authentication (client-side integration implemented; backend authorization remains planned)
 - **Testing:** Jest and Supertest (backend test suite implemented)
 - **Containerization:** Docker and Docker Compose
-- **CI/CD:** GitHub Actions (planned; no automated deployment pipeline yet)
+- **CI/CD:** GitHub Actions (backend test CI implemented; automated deployment planned)
 - **Deployment:** Google Cloud Run (initial manual source deployment completed)
 - **Version Control:** Git and GitHub
 - **Project Management:** Jira
@@ -130,6 +130,14 @@ Jest runs in a single process with the Node.js test environment for predictable 
 Authentication-related coverage is intentionally limited to verifying that the existing Firebase authentication module and public web configuration routes are served. The browser Firebase sign-in flows are not exercised by these backend tests. Backend authorization, Firebase ID-token verification, and Firestore access have not been implemented or tested.
 
 GitHub Copilot assisted with outlining the Supertest cases, generating route and access-control regression checks, and iterating on malformed-JSON and CORS parsing tests after running Jest. The final tests were reviewed against the current Express routes and run locally; no test relies on Copilot or network services at execution time.
+
+### Continuous Integration (SCRUM-64)
+
+The GitHub Actions workflow at `.github/workflows/ci-cd.yml` runs the backend Jest/Supertest suite on pushes to all branches and pull requests targeting `main`. It uses an Ubuntu runner with Node.js 22, caches npm dependencies using `backend/package-lock.json`, installs with `npm ci` in `backend`, and runs `npm test`. A failing test exits non-zero and fails the workflow job.
+
+To see results, open the repository's **Actions** tab and select **Backend CI**. The workflow has read-only repository permissions and requires no Firebase credentials, Google Cloud authentication, or deployment secrets. GCP authentication and automated deployment remain out of scope for SCRUM-65 and SCRUM-66.
+
+GitHub Copilot assisted with drafting the trigger and job structure, selecting the lockfile-based npm cache path and backend working directory, and checking that the workflow only runs tests with read-only permissions. The workflow was then checked against the existing local npm scripts and tests.
 
 ### Google Cloud Run Deployment
 
@@ -216,7 +224,7 @@ Prioritized work for the next development milestone:
 3. **My Journey:** Build a personal, private-by-default timeline for milestones, reflections, skills, and goals, with intentional sharing controls.
 4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
 5. **Career Dashboard and Resume/Skills Tracker:** Connect goals and progress to milestones, applications, skills, and resume versions.
-6. **Automated quality and delivery:** Expand tests to cover authenticated browser behavior and future API integrations; add GitHub Actions CI and a controlled deployment workflow. The current Cloud Run deployment is manual; automated CI/CD is not implemented.
+6. **Automated quality and delivery:** Expand tests to cover authenticated browser behavior and future API integrations; add a controlled deployment workflow. Backend test CI is implemented, but the current Cloud Run deployment is manual and automated deployment is not implemented.
 7. **Operational readiness:** Establish suitable monitoring, billing alerts, and a test/staging workflow before expanding usage.
 
 ## Project Resources
