@@ -44,7 +44,7 @@ Additional application features and secure data persistence are planned for late
 - **Backend:** Node.js and Express.js
 - **Database:** Cloud Firestore (planned; not currently integrated)
 - **Authentication:** Firebase Authentication (client-side integration implemented; backend authorization remains planned)
-- **Testing:** Jest and Supertest (planned)
+- **Testing:** Jest and Supertest (backend test suite implemented)
 - **Containerization:** Docker and Docker Compose
 - **CI/CD:** GitHub Actions (planned; no automated deployment pipeline yet)
 - **Deployment:** Google Cloud Run (initial manual source deployment completed)
@@ -88,7 +88,7 @@ The project is an incremental MVP. The frontend currently contains an interactiv
 
 - **Existing:** Responsive HTML/CSS/JavaScript interface and application navigation; Express `/api/health` endpoint; Firebase Email/Password client authentication; account-UID-scoped browser storage for prototype interactions; Node.js 22 Docker/Compose setup; initial Cloud Run service.
 - **Partially implemented:** Registration, login, logout, and password reset are wired to Firebase Authentication when the Firebase Web App configuration is present in `firebase-config.js`. The feed, saved posts, profile editing, and interactions operate on sample content and temporary browser storage; they are not shared across users or persisted to Firestore. The My Journey and Career pages are illustrative experiences, not a persisted milestone timeline or personalized career dashboard.
-- **Planned:** Server-side token verification and authorization, Firestore integration and security rules, real shared community features, private journey milestones, job and internship tracking, and automated testing and CI/CD.
+- **Planned:** Server-side token verification and authorization, Firestore integration and security rules, real shared community features, private journey milestones, job and internship tracking, expanded authentication/integration coverage, and CI/CD.
 
 ### Completed Development Milestones
 
@@ -115,6 +115,21 @@ After these code milestones, the service was manually deployed to Cloud Run for 
 4. Open `http://localhost:8080`. The app checks Firebase Authentication state before showing the prototype. The backend health endpoint is `http://localhost:8080/api/health`.
 
 The app does not initialize Firebase Admin or use Firestore yet. Firebase client authentication alone does not authorize protected Express endpoints or replace Firestore security rules.
+
+### Automated Backend Tests
+
+From the repository root, install the backend dependencies and run the test suite:
+
+```sh
+npm --prefix backend ci
+npm --prefix backend test
+```
+
+Jest runs in a single process with the Node.js test environment for predictable local and CI execution. Supertest imports the Express app directly, so tests do not bind the production port or need a running server, Firebase credentials, external Firebase requests, or Google Cloud access. The suite covers the health response, homepage and static/module routes, unknown API routes, non-public backend/environment paths, malformed JSON responses, and the CORS-origin parsing helper.
+
+Authentication-related coverage is intentionally limited to verifying that the existing Firebase authentication module and public web configuration routes are served. The browser Firebase sign-in flows are not exercised by these backend tests. Backend authorization, Firebase ID-token verification, and Firestore access have not been implemented or tested.
+
+GitHub Copilot assisted with outlining the Supertest cases, generating route and access-control regression checks, and iterating on malformed-JSON and CORS parsing tests after running Jest. The final tests were reviewed against the current Express routes and run locally; no test relies on Copilot or network services at execution time.
 
 ### Google Cloud Run Deployment
 
@@ -201,7 +216,7 @@ Prioritized work for the next development milestone:
 3. **My Journey:** Build a personal, private-by-default timeline for milestones, reflections, skills, and goals, with intentional sharing controls.
 4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
 5. **Career Dashboard and Resume/Skills Tracker:** Connect goals and progress to milestones, applications, skills, and resume versions.
-6. **Automated quality and delivery:** Add focused automated tests (including API tests), GitHub Actions CI, and a controlled deployment workflow. The current Cloud Run deployment is manual; automated CI/CD is not implemented.
+6. **Automated quality and delivery:** Expand tests to cover authenticated browser behavior and future API integrations; add GitHub Actions CI and a controlled deployment workflow. The current Cloud Run deployment is manual; automated CI/CD is not implemented.
 7. **Operational readiness:** Establish suitable monitoring, billing alerts, and a test/staging workflow before expanding usage.
 
 ## Project Resources
