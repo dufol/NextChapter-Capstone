@@ -65,6 +65,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate deployment variables
+        id: validate_deployment
         run: |
           set -euo pipefail
           if [[ -z "$GCP_PROJECT_ID" || -z "$GCP_REGION" || -z "$GCP_SERVICE_ACCOUNT" \
@@ -73,6 +74,19 @@ jobs:
             echo "One or more required GCP repository variables are missing." >&2
             exit 1
           fi
+
+          if (( ${#GITHUB_SHA} < 7 )); then
+            echo "GITHUB_SHA must contain at least seven characters." >&2
+            exit 1
+          fi
+
+          REVISION_TAG="ci-${GITHUB_SHA:0:7}"
+          COMBINED_NAME_LENGTH=$((${#GCP_CLOUD_RUN_SERVICE} + ${#REVISION_TAG}))
+          if (( COMBINED_NAME_LENGTH > 46 )); then
+            echo "Cloud Run service name plus traffic tag is ${COMBINED_NAME_LENGTH} characters; the maximum is 46." >&2
+            exit 1
+          fi
+          printf 'revision_tag=%s\n' "$REVISION_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate to Google Cloud with Workload Identity Federation
         uses: google-github-actions/auth@v3.1.0
@@ -170,9 +184,10 @@ jobs:
           echo "Captured previous traffic allocation: $PREVIOUS_TRAFFIC"
 
       - name: Deploy tagged revision without production traffic
+        env:
+          REVISION_TAG: ${{ steps.validate_deployment.outputs.revision_tag }}
         run: |
           set -euo pipefail
-          REVISION_TAG="ci-${GITHUB_SHA}"
           gcloud run deploy "$GCP_CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" \
             --region "$GCP_REGION" \
@@ -184,10 +199,9 @@ jobs:
       - name: Verify candidate revision and runtime configuration
         id: candidate
         env:
-          IMAGE_TAG: ${{ github.sha }}
+          REVISION_TAG: ${{ steps.validate_deployment.outputs.revision_tag }}
         run: |
           set -euo pipefail
-          REVISION_TAG="ci-${IMAGE_TAG}"
           SERVICE_STATE="$(gcloud run services describe "$GCP_CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" \
             --region "$GCP_REGION" \
@@ -253,11 +267,9 @@ jobs:
       - name: Promote revision and verify production health
         env:
           NEW_REVISION: ${{ steps.candidate.outputs.new_revision }}
-          IMAGE_TAG: ${{ github.sha }}
+          REVISION_TAG: ${{ steps.validate_deployment.outputs.revision_tag }}
         run: |
           set -euo pipefail
-          REVISION_TAG="ci-${IMAGE_TAG}"
-
           gcloud run services update-traffic "$GCP_CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" \
             --region "$GCP_REGION" \
@@ -289,10 +301,9 @@ jobs:
         env:
           PREVIOUS_REVISION: ${{ steps.snapshot.outputs.previous_revision }}
           PREVIOUS_TRAFFIC: ${{ steps.snapshot.outputs.previous_traffic }}
-          IMAGE_TAG: ${{ github.sha }}
+          REVISION_TAG: ${{ steps.validate_deployment.outputs.revision_tag }}
         run: |
           set -euo pipefail
-          REVISION_TAG="ci-${IMAGE_TAG}"
           echo "Restoring traffic to the previous allocation led by $PREVIOUS_REVISION."
           gcloud run services update-traffic "$GCP_CLOUD_RUN_SERVICE" \
             --project "$GCP_PROJECT_ID" \

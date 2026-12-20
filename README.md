@@ -77,6 +77,7 @@ GitHub Copilot and ChatGPT assisted with implementation, debugging, validation p
 
 - The multi-stage Node.js 22 `Dockerfile`, including `npm ci --omit=dev`, explicit copies of the required frontend files, and the non-root `node` runtime user.
 - `.dockerignore` rules excluding local dependencies, environment files, and private credential formats, and `docker-compose.yml` mapping host port `8082` to container port `8080` with a health check.
+- The Cloud Run workflow safeguards, including a traffic tag formed from `ci-` plus the first seven commit-SHA characters, a check that the tag and service name together stay within Cloud Run's 46-character limit, and use of the full commit SHA for the Docker image tag.
 
 GitHub Copilot supported in-editor code completion and implementation refinement. ChatGPT helped break down the project tasks, reason through the Firebase initialization failure, review containerization and deployment choices, and draft testing and documentation. The Firebase initialization issue was diagnosed as a stale local Express process serving an older route table; restarting the server loaded the updated explicit JavaScript module routes. AI-assisted output was checked against the repository and tested rather than treated as automatically correct.
 
@@ -176,6 +177,7 @@ The deployment uses no `--allow-unauthenticated` or `--no-allow-unauthenticated`
 - Follow the **Deploy production to Cloud Run** job in the repository's Actions tab. Confirm the image tag in Artifact Registry uses the triggering commit SHA.
 - A missing-variable error means one of the six repository variables above is unset. Authentication failures should be investigated by checking the configured Workload Identity Provider trust conditions for this repository's `main` branch and the existing service-account binding; this workflow does not modify IAM.
 - An image push failure usually means the configured region/repository or the deployment service account's existing Artifact Registry access is incorrect. A service lookup failure means the service or region variables do not identify the existing Cloud Run service; the workflow stops rather than intentionally creating a new service.
+- The Cloud Run error `spec.traffic.tag: traffic tag and service name together are too long` is resolved by deriving the temporary traffic tag as `ci-` plus the first seven characters of `GITHUB_SHA`. The workflow checks the combined service-name and traffic-tag length before deployment; Docker image tags continue to use the full commit SHA.
 - If health checks fail, the Actions log reports the failed attempt and runs traffic rollback. Check Cloud Run revision logs and the health endpoint before retrying. If automatic rollback itself fails, use the captured previous revision/percentages from the deployment log:
 
   ```sh
@@ -187,7 +189,7 @@ The deployment uses no `--allow-unauthenticated` or `--no-allow-unauthenticated`
 
   For a previously split allocation, pass every captured `REVISION=PERCENT` pair, with percentages totaling 100. The rollback changes revision traffic only; it does not change service IAM.
 
-GitHub Copilot assisted with extending the existing test-only workflow rather than adding a second workflow; gating the deployment job on successful tests and `main` pushes; limiting OIDC permissions to deployment; and drafting the SHA-tagged Buildx image, candidate health retries, runtime-setting fingerprint, traffic promotion, and rollback steps. The action versions and command options were checked against their manifests and Cloud Run CLI documentation. The remote deployment workflow has **not** been run from this local change, so its WIF/IAM bindings, registry access, and Cloud Run behavior still require confirmation in GitHub Actions.
+GitHub Copilot assisted with extending the existing test-only workflow rather than adding a second workflow; gating the deployment job on successful tests and `main` pushes; limiting OIDC permissions to deployment; and drafting the SHA-tagged Buildx image, candidate health retries, runtime-setting fingerprint, traffic promotion, and rollback steps. After Cloud Run rejected the original full-SHA traffic tag because the combined service/tag length exceeded 46 characters, Copilot helped shorten only that tag to `ci-` plus seven SHA characters and add a pre-deployment length check. The Docker image still uses the full commit SHA for traceability. The action versions and command options were checked against their manifests and Cloud Run CLI documentation. The remote deployment workflow has **not** been run from this local change, so its WIF/IAM bindings, registry access, and Cloud Run behavior still require confirmation in GitHub Actions.
 
 ### Google Cloud Run Deployment
 
