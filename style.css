@@ -18,8 +18,12 @@
 .tracker-stat strong{font-size:20px;color:var(--green)}
 .tracker-stat span{font-size:11px;color:#74807d}
 .tracker-form-heading,.tracker-list-heading h3{margin:18px 0 10px;font-size:14px}
-.tracker-list-heading{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.tracker-list-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:18px}
 .tracker-list-heading h3{margin:0}
+.application-filter-controls{display:flex;align-items:center;gap:7px}
+.application-filter-controls label{font-size:11px;color:var(--muted)}
+.application-result-count{margin:4px 0 11px;color:var(--muted);font-size:11px}
+.application-filter-clear{padding:7px 10px}
 .tracker-loading{font-size:11px;color:var(--muted)}
 .tracker-message{margin:12px 0;padding:10px 12px;border-radius:10px;font-size:12px}
 .tracker-success{background:#eaf4ed;color:#315b45}
@@ -45,7 +49,7 @@
 .application-link{display:inline-block;margin-top:10px;color:var(--green);font-size:11px;font-weight:700}
 .application-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:13px;padding-top:10px;border-top:1px solid #eff0ed}
 .application-delete{color:#9a513c}
-@media(max-width:430px){.tracker-summary{gap:6px}.tracker-stat{padding:10px 8px}.tracker-stat strong{font-size:18px}.tracker-stat span{font-size:10px}.application-card-heading{gap:7px}.application-status{font-size:9px;padding:4px 7px}}
+@media(max-width:430px){.tracker-summary{gap:6px}.tracker-stat{padding:10px 8px}.tracker-stat strong{font-size:18px}.tracker-stat span{font-size:10px}.application-card-heading{gap:7px}.application-status{font-size:9px;padding:4px 7px}.application-filter-controls{width:100%;flex-wrap:wrap}.application-filter-controls select{flex:1;min-width:120px}}
 .footer-meta{font-size:10px;color:#a1a8a4;line-height:1.8;padding:0 4px}
 .app[hidden],.auth-screen[hidden]{display:none!important}
 .auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#e8f2eb 0,transparent 55%),var(--bg)}

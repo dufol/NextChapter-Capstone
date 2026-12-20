@@ -1,7 +1,14 @@
 	(async()=>{
-		let authModule;
+		let authModule,applicationFilterOptions,applicationStatuses,getApplicationFilterResult;
 		try{
-			authModule=await import('./auth.js');
+			const [loadedAuthModule, applicationFilterModule]=await Promise.all([
+				import('./auth.js'),
+				import('./application-filters.mjs'),
+			]);
+			authModule=loadedAuthModule;
+			applicationFilterOptions=applicationFilterModule.applicationFilterOptions;
+			applicationStatuses=applicationFilterModule.applicationStatuses;
+			getApplicationFilterResult=applicationFilterModule.getApplicationFilterResult;
 		}catch(error){
 			console.error('Unable to load the authentication module.',error);
 			document.getElementById('authScreen').innerHTML='<section class="auth-card" role="alert"><h1 class="auth-heading">Sign-in is temporarily unavailable.</h1><p class="auth-copy">Check your connection and reload the page to try again.</p></section>';
@@ -23,8 +30,7 @@
 			const storageKey=(key)=>`nextchapter-${currentUser.uid}-${key}`;
 			const load=(key,fallback)=>{if(!currentUser?.uid)return fallback;try{const v=JSON.parse(localStorage.getItem(storageKey(key)));return v===null?fallback:v}catch{return fallback}};
 			let posts=[],authenticatedUid=null,activeView='home',activeCategory='All posts',searchTerm='',commentsOpen={},toastTimer;
-			const applicationStatuses=[['saved','Saved'],['applied','Applied'],['interviewing','Interviewing'],['offer','Offer'],['rejected','Rejected'],['withdrawn','Withdrawn']];
-			let careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null};
+			let careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
 			let careerPageGeneration=0,careerRequestGeneration=0;
 			const save=(key='posts',value=posts)=>localStorage.setItem(storageKey(key),JSON.stringify(value));
 			const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -44,16 +50,27 @@
 			}
 			function careerTrackerView(){
 				const records=careerTracker.records;
+				const filterResult=getApplicationFilterResult(records,careerTracker.statusFilter);
+				const filteredRecords=filterResult.matchingRecords;
 				const editing=careerTracker.editingId?records.find(record=>record.id===careerTracker.editingId):null;
 				const defaults=editing||{company:'',position:'',status:'saved',deadline:'',location:'',jobUrl:'',notes:'',appliedAt:''};
 				const draft=careerTracker.draft||defaults;
 				const statusOptions=applicationStatuses.map(([value,label])=>`<option value="${value}" ${draft.status===value?'selected':''}>${label}</option>`).join('');
-				return `<section class="career-tracker panel page-panel" aria-labelledby="careerTrackerHeading"><div class="career-tracker-intro"><div><div class="eyebrow">YOUR PRIVATE TRACKER</div><h2 id="careerTrackerHeading">Job &amp; internship applications</h2><p class="page-sub">Keep your opportunities organized. Only you can access these records.</p></div></div><div class="tracker-summary" aria-label="Application summary"><div class="tracker-stat"><strong>${records.length}</strong><span>Total applications</span></div><div class="tracker-stat"><strong>${records.filter(record=>record.status==='interviewing').length}</strong><span>Interviewing</span></div><div class="tracker-stat"><strong>${records.filter(record=>record.status==='offer').length}</strong><span>Offers</span></div></div>${careerTracker.notice?`<p class="tracker-message tracker-success" role="status">${esc(careerTracker.notice)}</p>`:''}${careerTracker.error?`<p class="tracker-message tracker-error" role="alert">${esc(careerTracker.error)}</p>`:''}<h3 class="tracker-form-heading">${careerTracker.editingId?'Edit application':'Add an application'}</h3><form id="careerApplicationForm" data-career-form><div class="form-grid"><div class="field"><label for="careerCompany">Company name</label><input id="careerCompany" name="company" required maxlength="120" value="${esc(draft.company)}"></div><div class="field"><label for="careerPosition">Position</label><input id="careerPosition" name="position" required maxlength="120" value="${esc(draft.position)}"></div><div class="field"><label for="careerDeadline">Application deadline</label><input id="careerDeadline" name="deadline" type="date" value="${esc(draft.deadline||'')}"></div><div class="field"><label for="careerStatus">Status</label><select id="careerStatus" name="status">${statusOptions}</select></div><div class="field"><label for="careerLocation">Location (optional)</label><input id="careerLocation" name="location" maxlength="120" value="${esc(draft.location)}"></div><div class="field"><label for="careerJobUrl">Job URL (optional)</label><input id="careerJobUrl" name="jobUrl" type="url" maxlength="2048" value="${esc(draft.jobUrl)}"></div><div class="field"><label for="careerAppliedAt">Application date (optional)</label><input id="careerAppliedAt" name="appliedAt" type="date" value="${esc(draft.appliedAt||'')}"></div><div class="field full"><label for="careerNotes">Notes (optional)</label><textarea id="careerNotes" name="notes" maxlength="4000">${esc(draft.notes)}</textarea></div></div><div class="form-actions"><button class="primary-btn" type="submit" ${careerTracker.pending||careerTracker.loading?'disabled':''}>${careerTracker.pending?'Saving…':careerTracker.editingId?'Save changes':'Add application'}</button>${careerTracker.editingId?'<button class="secondary-btn" type="button" data-career-action="cancel-edit" '+(careerTracker.pending?'disabled':'')+'>Cancel</button>':''}</div></form><div class="tracker-list-heading"><h3>My applications</h3>${careerTracker.loading?'<span class="tracker-loading" role="status">Loading…</span>':''}</div>${!careerTracker.records.length&&!careerTracker.loading?'<div class="empty-state tracker-empty"><div class="empty-icon">↗</div><h3>No applications yet</h3><p>Add an opportunity above to start your private tracker.</p></div>':''}<div class="tracker-records">${records.map(careerApplicationCard).join('')}</div></section>`;
+				const filterOptions=applicationFilterOptions.map(([value,label])=>`<option value="${value}" ${careerTracker.statusFilter===value?'selected':''}>${label}</option>`).join('');
+				const noMatchState='<div class="empty-state tracker-empty tracker-filter-empty"><div class="empty-icon">⌕</div><h3>No applications match this filter</h3><p>Choose another status or clear the selected filter.</p><button class="secondary-btn" type="button" data-career-action="clear-filter">Clear filter</button></div>';
+				const emptyState=careerTracker.loading
+					? ''
+					: careerTracker.statusFilter!=='all'&&filteredRecords.length===0
+					? noMatchState
+					: records.length===0
+					? '<div class="empty-state tracker-empty"><div class="empty-icon">↗</div><h3>No applications yet</h3><p>Add an opportunity above to start your private tracker.</p></div>'
+					: '';
+				return `<section class="career-tracker panel page-panel" aria-labelledby="careerTrackerHeading"><div class="career-tracker-intro"><div><div class="eyebrow">YOUR PRIVATE TRACKER</div><h2 id="careerTrackerHeading">Job &amp; internship applications</h2><p class="page-sub">Keep your opportunities organized. Only you can access these records.</p></div></div><div class="tracker-summary" aria-label="Application summary"><div class="tracker-stat"><strong>${filterResult.summary.total}</strong><span>Total applications</span></div><div class="tracker-stat"><strong>${filterResult.summary.interviewing}</strong><span>Interviewing</span></div><div class="tracker-stat"><strong>${filterResult.summary.offers}</strong><span>Offers</span></div></div>${careerTracker.notice?`<p class="tracker-message tracker-success" role="status">${esc(careerTracker.notice)}</p>`:''}${careerTracker.error?`<p class="tracker-message tracker-error" role="alert">${esc(careerTracker.error)}</p>`:''}<h3 class="tracker-form-heading">${careerTracker.editingId?'Edit application':'Add an application'}</h3><form id="careerApplicationForm" data-career-form><div class="form-grid"><div class="field"><label for="careerCompany">Company name</label><input id="careerCompany" name="company" required maxlength="120" value="${esc(draft.company)}"></div><div class="field"><label for="careerPosition">Position</label><input id="careerPosition" name="position" required maxlength="120" value="${esc(draft.position)}"></div><div class="field"><label for="careerDeadline">Application deadline</label><input id="careerDeadline" name="deadline" type="date" value="${esc(draft.deadline||'')}"></div><div class="field"><label for="careerStatus">Status</label><select id="careerStatus" name="status">${statusOptions}</select></div><div class="field"><label for="careerLocation">Location (optional)</label><input id="careerLocation" name="location" maxlength="120" value="${esc(draft.location)}"></div><div class="field"><label for="careerJobUrl">Job URL (optional)</label><input id="careerJobUrl" name="jobUrl" type="url" maxlength="2048" value="${esc(draft.jobUrl)}"></div><div class="field"><label for="careerAppliedAt">Application date (optional)</label><input id="careerAppliedAt" name="appliedAt" type="date" value="${esc(draft.appliedAt||'')}"></div><div class="field full"><label for="careerNotes">Notes (optional)</label><textarea id="careerNotes" name="notes" maxlength="4000">${esc(draft.notes)}</textarea></div></div><div class="form-actions"><button class="primary-btn" type="submit" ${careerTracker.pending||careerTracker.loading?'disabled':''}>${careerTracker.pending?'Saving…':careerTracker.editingId?'Save changes':'Add application'}</button>${careerTracker.editingId?'<button class="secondary-btn" type="button" data-career-action="cancel-edit" '+(careerTracker.pending?'disabled':'')+'>Cancel</button>':''}</div></form><div class="tracker-list-heading"><h3>My applications</h3><div class="application-filter-controls"><label for="applicationStatusFilter">Status</label><select id="applicationStatusFilter" class="filter-select">${filterOptions}</select>${careerTracker.statusFilter!=='all'?'<button class="secondary-btn application-filter-clear" type="button" data-career-action="clear-filter">Clear filter</button>':''}</div></div><p class="application-result-count" role="status">Showing ${filterResult.matchingCount} of ${filterResult.totalCount} applications</p>${careerTracker.loading?'<span class="tracker-loading" role="status">Loading…</span>':''}${emptyState}<div class="tracker-records">${filteredRecords.map(careerApplicationCard).join('')}</div></section>`;
 			}
 			function categoryClass(cat){return ({'Career':'career','Academic':'academic','Achievement':'achievement','Advice':'advice','College Life':'life'})[cat]||''}
 			function resetCareerTracker(){
 				careerRequestGeneration++;
-				careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null};
+				careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
 			}
 			function isCurrentCareerRequest(uid,pageGeneration){
 				return currentUser?.uid===uid&&authenticatedUid===uid&&activeView==='career'&&careerPageGeneration===pageGeneration;
@@ -309,6 +326,9 @@
 					careerTracker.draft=null;
 					careerTracker.error='';
 					render();
+				}else if(action.dataset.careerAction==='clear-filter'){
+					careerTracker.statusFilter='all';
+					render();
 				}else if(action.dataset.careerAction==='delete'){
 					void deleteCareerApplication(action.dataset.recordId);
 				}
@@ -327,7 +347,13 @@
 				event.preventDefault();
 				void submitCareerApplication(form);
 			});
-			document.addEventListener('change',e=>{if(e.target.id==='categoryFilter'){activeCategory=e.target.value;render()}});
+			document.addEventListener('change',e=>{
+				if(e.target.id==='categoryFilter'){activeCategory=e.target.value;render()}
+				if(e.target.id==='applicationStatusFilter'){
+					careerTracker.statusFilter=e.target.value;
+					render();
+				}
+			});
 			document.addEventListener('input',e=>{if(e.target.id==='searchInput'){searchTerm=e.target.value.trim();if(activeView==='home'||activeView==='explore'||activeView==='saved'){const y=window.scrollY;render();window.scrollTo(0,y)}}});
 			document.addEventListener('submit',e=>{if(e.target.id==='postForm'){e.preventDefault();const data=new FormData(e.target),text=String(data.get('text')||'').trim();if(text.length<5)return;posts.unshift({id:'p'+Date.now(),name:currentUser.name,initials:currentUser.initials,university:currentUser.university,major:currentUser.major,category:data.get('category'),time:'Just now',text,likes:0,comments:[],liked:false,saved:false});save();activeCategory='All posts';searchTerm='';go('home');showToast('Your story has been shared with the community!')}const form=e.target.closest('[data-comment]');if(form){e.preventDefault();const post=posts.find(p=>p.id===form.dataset.comment),input=form.elements.comment,text=input.value.trim();if(post&&text){post.comments=post.comments||[];post.comments.push({name:currentUser.name,text});save();commentsOpen[post.id]=true;render();showToast('Comment added')}}});
 			document.getElementById('notificationsBtn').addEventListener('click',()=>showToast('You’re all caught up!'));document.getElementById('messagesBtn').addEventListener('click',()=>showToast('No new messages right now.'));

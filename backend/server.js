@@ -58,6 +58,10 @@ function createApp({ verifyIdToken, getFirestore = getFirebaseFirestore } = {}) 
 		res.sendFile(path.join(frontendDirectory, 'authenticated-api.mjs'));
 	});
 
+	app.get('/application-filters.mjs', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'application-filters.mjs'));
+	});
+
 	app.get('/firebase-config.js', (req, res) => {
 		res.sendFile(path.join(frontendDirectory, 'firebase-config.js'));
 	});

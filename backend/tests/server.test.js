@@ -47,12 +47,15 @@ describe('frontend routes', () => {
 	test('serves Firebase authentication module and public configuration routes', async () => {
 		const authResponse = await request(app).get('/auth.js');
 		const apiResponse = await request(app).get('/authenticated-api.mjs');
+		const filterResponse = await request(app).get('/application-filters.mjs');
 		const configResponse = await request(app).get('/firebase-config.js');
 
 		expect(authResponse.status).toBe(200);
 		expect(authResponse.text).toContain('onAuthStateChanged');
 		expect(apiResponse.status).toBe(200);
 		expect(apiResponse.headers['content-type']).toMatch(/javascript/);
+		expect(filterResponse.status).toBe(200);
+		expect(filterResponse.text).toContain('getApplicationFilterResult');
 		expect(configResponse.status).toBe(200);
 		expect(configResponse.text).toContain('firebaseConfig');
 	});
