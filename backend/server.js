@@ -5,6 +5,7 @@ const express = require('express');
 const path = require('path');
 const { createAuthMiddleware } = require('./auth-middleware');
 const { getFirebaseFirestore } = require('./firebase-admin');
+const { createCommunityRouter } = require('./community-posts');
 const { createJobApplicationRouter } = require('./job-applications');
 
 const frontendDirectory = path.resolve(__dirname, '..');
@@ -16,7 +17,11 @@ function parseAllowedOrigins(value = '') {
 		.filter(Boolean);
 }
 
-function createApp({ verifyIdToken, getFirestore = getFirebaseFirestore } = {}) {
+function createApp({
+	verifyIdToken,
+	getFirestore = getFirebaseFirestore,
+	communityFirestoreApi,
+} = {}) {
 	const app = express();
 	const requireFirebaseUser = createAuthMiddleware(verifyIdToken);
 	const allowedOrigins = parseAllowedOrigins(process.env.CORS_ORIGIN || '');
@@ -36,6 +41,12 @@ function createApp({ verifyIdToken, getFirestore = getFirebaseFirestore } = {}) 
 	app.use('/api/job-applications', createJobApplicationRouter({
 		authenticate: requireFirebaseUser,
 		getFirestore,
+	}));
+
+	app.use('/api/community', createCommunityRouter({
+		authenticate: requireFirebaseUser,
+		getFirestore,
+		firestoreApi: communityFirestoreApi,
 	}));
 
 	app.get(['/', '/index.html'], (req, res) => {

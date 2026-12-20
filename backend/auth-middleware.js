@@ -46,7 +46,10 @@ function createAuthMiddleware(verifyToken = verifyFirebaseIdToken) {
 			return unauthorized(res, 'Invalid or expired authentication token.');
 		}
 
-		req.auth = Object.freeze({ uid: decodedToken.uid });
+		req.auth = Object.freeze({
+			uid: decodedToken.uid,
+			displayName: typeof decodedToken.name === 'string' ? decodedToken.name : '',
+		});
 		return next();
 	};
 }
