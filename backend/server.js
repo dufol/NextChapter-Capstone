@@ -3,8 +3,8 @@ require('dotenv').config({ quiet: true });
 const cors = require('cors');
 const express = require('express');
 const path = require('path');
+const { createAuthMiddleware } = require('./auth-middleware');
 
-const app = express();
 const frontendDirectory = path.resolve(__dirname, '..');
 
 function parseAllowedOrigins(value = '') {
@@ -14,41 +14,59 @@ function parseAllowedOrigins(value = '') {
 		.filter(Boolean);
 }
 
-const allowedOrigins = parseAllowedOrigins(process.env.CORS_ORIGIN || '');
-app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : false }));
-app.use(express.json());
+function createApp({ verifyIdToken } = {}) {
+	const app = express();
+	const requireFirebaseUser = createAuthMiddleware(verifyIdToken);
+	const allowedOrigins = parseAllowedOrigins(process.env.CORS_ORIGIN || '');
 
-app.get('/api/health', (req, res) => {
-	res.json({ status: 'healthy', application: 'NextChapter' });
-});
+	app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : false }));
+	app.use(express.json());
 
-app.get(['/', '/index.html'], (req, res) => {
-	res.sendFile(path.join(frontendDirectory, 'index.html'));
-});
+	app.get('/api/health', (req, res) => {
+		res.json({ status: 'healthy', application: 'NextChapter' });
+	});
 
-app.get('/style.css', (req, res) => {
-	res.sendFile(path.join(frontendDirectory, 'style.css'));
-});
+	app.get('/api/me', requireFirebaseUser, (req, res) => {
+		res.set('Cache-Control', 'no-store');
+		res.json({ uid: req.auth.uid });
+	});
 
-app.get('/script.js', (req, res) => {
-	res.sendFile(path.join(frontendDirectory, 'script.js'));
-});
+	app.get(['/', '/index.html'], (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'index.html'));
+	});
 
-app.get('/auth.js', (req, res) => {
-	res.sendFile(path.join(frontendDirectory, 'auth.js'));
-});
+	app.get('/style.css', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'style.css'));
+	});
 
-app.get('/firebase-config.js', (req, res) => {
-	res.sendFile(path.join(frontendDirectory, 'firebase-config.js'));
-});
+	app.get('/script.js', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'script.js'));
+	});
 
-app.use((error, req, res, next) => {
-	if (error instanceof SyntaxError && 'body' in error) {
-		return res.status(400).json({ error: 'Invalid JSON payload' });
-	}
+	app.get('/auth.js', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'auth.js'));
+	});
 
-	return next(error);
-});
+	app.get('/authenticated-api.mjs', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'authenticated-api.mjs'));
+	});
+
+	app.get('/firebase-config.js', (req, res) => {
+		res.sendFile(path.join(frontendDirectory, 'firebase-config.js'));
+	});
+
+	app.use((error, req, res, next) => {
+		if (error instanceof SyntaxError && 'body' in error) {
+			return res.status(400).json({ error: 'Invalid JSON payload' });
+		}
+
+		return next(error);
+	});
+
+	return app;
+}
+
+const app = createApp();
 
 // AI-assisted testing change: importing the app stays side-effect-free; direct startup still honors Cloud Run's PORT.
 if (require.main === module) {
@@ -59,4 +77,4 @@ if (require.main === module) {
 	});
 }
 
-module.exports = { app, parseAllowedOrigins };
+module.exports = { app, createApp, parseAllowedOrigins };

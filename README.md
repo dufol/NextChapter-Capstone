@@ -14,7 +14,7 @@
 
 The Unit 12 milestone delivered a working, manually deployed Cloud Run MVP. It combines the existing responsive frontend, a Node.js/Express service and health endpoint, Firebase Email/Password authentication, and a Docker image built from the repository's Dockerfile. The deployed service and its health endpoint are live at the links above.
 
-The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected backend APIs, or shared multi-user community data. GitHub Actions is configured for backend CI and main-branch Cloud Run deployment; the deployment workflow still needs a successful remote run to validate its Google Cloud integration.
+The MVP demonstrates the application flow and authentication, but several screens remain prototypes. It does **not** yet provide Firestore persistence, protected application-data APIs, or shared multi-user community data. GitHub Actions is configured for backend CI and main-branch Cloud Run deployment; the deployment workflow still needs a successful remote run to validate its Google Cloud integration.
 
 ## Project Description
 
@@ -34,7 +34,7 @@ This project builds upon an existing frontend application developed with GitHub 
 - **Implemented:** Firebase Email/Password registration, login, logout, password reset, and authentication-state handling in the frontend.
 - **Implemented:** Responsive application navigation, an Express health endpoint, Docker containerization, and an initial Cloud Run deployment.
 - **Prototype only:** Sample community content and browser-local post, saved-post, profile, and interaction data.
-- **Not implemented yet:** Persistent database storage, real shared community posts, server-side authorization, and a working job and internship tracker.
+- **Not implemented yet:** Persistent database storage, real shared community posts, server-side ownership checks for user data, and a working job and internship tracker.
 
 Additional application features and secure data persistence are planned for later development.
 
@@ -43,7 +43,7 @@ Additional application features and secure data persistence are planned for late
 - **Frontend:** HTML, CSS, and JavaScript
 - **Backend:** Node.js and Express.js
 - **Database:** Cloud Firestore (planned; not currently integrated)
-- **Authentication:** Firebase Authentication (client-side integration implemented; backend authorization remains planned)
+- **Authentication:** Firebase Authentication (client-side flows and backend token verification for `/api/me`; authorization for user-data APIs remains planned)
 - **Testing:** Jest and Supertest (backend test suite implemented)
 - **Containerization:** Docker and Docker Compose
 - **CI/CD:** GitHub Actions (backend test CI and main-branch deployment workflow configured; remote deployment verification pending)
@@ -55,7 +55,7 @@ Additional application features and secure data persistence are planned for late
 
 ## Privacy and Security
 
-The product is intended to give users control over information shared with the community. The current prototype is not a secure data platform: some demo interactions are stored in browser `localStorage`, scoped by Firebase user ID, and are not synchronized between devices. There is no Firestore persistence or server-side verification of Firebase ID tokens. Do not treat the prototype's local data or UI as an authorization boundary. Private career goals, applications, resume information, and skills data still require secure backend authorization and database rules before they can be considered private.
+The product is intended to give users control over information shared with the community. The current prototype is not a secure data platform: some demo interactions are stored in browser `localStorage`, scoped by Firebase user ID, and are not synchronized between devices. The backend verifies tokens only for `/api/me`; there is no Firestore persistence or server-side authorization for application data. Do not treat the prototype's local data or UI as an authorization boundary. Private career goals, applications, resume information, and skills data still require secure backend ownership checks before they can be considered private.
 
 ## AI-Assisted Development
 
@@ -87,9 +87,9 @@ AI-generated changes are reviewed and tested before use.
 
 The project is an incremental MVP. The frontend currently contains an interactive prototype with sample community posts, profiles, journey milestones, and career advice. These samples are not real user content or Firestore records.
 
-- **Existing:** Responsive HTML/CSS/JavaScript interface and application navigation; Express `/api/health` endpoint; Firebase Email/Password client authentication; account-UID-scoped browser storage for prototype interactions; Node.js 22 Docker/Compose setup; initial Cloud Run service.
+- **Existing:** Responsive HTML/CSS/JavaScript interface and application navigation; public Express `/api/health` and protected `/api/me` identity endpoint; Firebase Email/Password client authentication and backend ID-token verification; account-UID-scoped browser storage for prototype interactions; Node.js 22 Docker/Compose setup; initial Cloud Run service.
 - **Partially implemented:** Registration, login, logout, and password reset are wired to Firebase Authentication when the Firebase Web App configuration is present in `firebase-config.js`. The feed, saved posts, profile editing, and interactions operate on sample content and temporary browser storage; they are not shared across users or persisted to Firestore. The My Journey and Career pages are illustrative experiences, not a persisted milestone timeline or personalized career dashboard.
-- **Planned:** Server-side token verification and authorization, Firestore integration and security rules, real shared community features, private journey milestones, job and internship tracking, expanded authentication/integration coverage, and CI/CD.
+- **Planned:** Server-side ownership and authorization for data APIs, Firestore integration and security rules, real shared community features, private journey milestones, job and internship tracking, expanded authentication/integration coverage, and CI/CD.
 
 ### Completed Development Milestones
 
@@ -115,7 +115,24 @@ After these code milestones, the service was manually deployed to Cloud Run for 
 
 4. Open `http://localhost:8080`. The app checks Firebase Authentication state before showing the prototype. The backend health endpoint is `http://localhost:8080/api/health`.
 
-The app does not initialize Firebase Admin or use Firestore yet. Firebase client authentication alone does not authorize protected Express endpoints or replace Firestore security rules.
+The frontend Firebase configuration is public Web App configuration, not a service-account credential. Do not put Firebase Admin keys in the frontend or repository.
+
+### Backend Authentication (SCRUM-9)
+
+The Express backend now protects `GET /api/me` with Firebase ID-token verification. It returns only the UID from verified token claims. `/api/health` and the explicit frontend routes remain public. Invalid, malformed, or expired tokens receive HTTP 401; if verification cannot be performed, the middleware fails closed with HTTP 503 and does not expose verifier details.
+
+`auth.js` exports `authenticatedApiRequest(path, options)`, implemented in `authenticated-api.mjs`. It obtains the signed-in user's ID token from Firebase Auth for each request, rejects external origins, and configures Fetch to reject redirects rather than follow them with authentication headers. The helper does not manually persist tokens. Existing registration, login, logout, password-reset, and session-restoration behavior is unchanged.
+
+Firebase Admin is initialized once, lazily, for project `nextchapter-capstone` using Application Default Credentials (ADC). For local authenticated API requests, configure ADC with `gcloud auth application-default login`; without ADC, the server and public routes still work, while `/api/me` fails closed if verification cannot be performed. The Jest tests inject a token verifier and do not need credentials or network access. In Cloud Run, ADC uses the service's attached runtime identity; no service-account key is needed. The GitHub deployment identity is separate, and this change does not modify IAM. Token signature and expiration are verified; revocation checks are not enabled.
+
+The backend uses `firebase-admin@14.7.0` with `@firebase/database-compat@2.1.7` and `@firebase/database-types@1.0.22` overrides. Those semver-compatible releases keep the resolved Firebase dependency tree within Node.js 22's declared engine support. Several newer versions allowed by the broader Firebase ranges (including Database Compat 2.1.8+) require Node.js 24.12+. Recheck the engine ranges and production audit when updating these overrides:
+
+```sh
+npm --prefix backend ci --engine-strict
+npm --prefix backend audit --omit=dev
+```
+
+This is only the authentication foundation: Firestore and persistent application-data APIs are not implemented. Firebase Admin bypasses Firestore Security Rules, so future Admin-backed data routes must enforce authorization and ownership in Express.
 
 ### Automated Backend Tests
 
@@ -126,11 +143,11 @@ npm --prefix backend ci
 npm --prefix backend test
 ```
 
-Jest runs in a single process with the Node.js test environment for predictable local and CI execution. Supertest imports the Express app directly, so tests do not bind the production port or need a running server, Firebase credentials, external Firebase requests, or Google Cloud access. The suite covers the health response, homepage and static/module routes, unknown API routes, non-public backend/environment paths, malformed JSON responses, and the CORS-origin parsing helper.
+`npm test` runs Jest in a single process with the Node.js test environment, then runs the focused authenticated API helper tests with Node's built-in test runner. Supertest imports the Express app directly, so backend tests do not bind the production port or need a running server, Firebase credentials, external Firebase requests, or Google Cloud access. The suite covers the health response, homepage and static/module routes, unknown API routes, non-public backend/environment paths, malformed JSON responses, CORS parsing, `/api/me` authentication (missing/malformed/invalid/expired tokens, verified identity, spoofed UID parameters, verifier failure, and public-route access), external URL rejection, and redirect refusal.
 
-Authentication-related coverage is intentionally limited to verifying that the existing Firebase authentication module and public web configuration routes are served. The browser Firebase sign-in flows are not exercised by these backend tests. Backend authorization, Firebase ID-token verification, and Firestore access have not been implemented or tested.
+The token-verifier dependency is injected in tests; no test uses real Firebase credentials or verifies a live Firebase token. Firestore access and ownership of persisted records are not implemented or tested.
 
-GitHub Copilot assisted with outlining the Supertest cases, generating route and access-control regression checks, and iterating on malformed-JSON and CORS parsing tests after running Jest. The final tests were reviewed against the current Express routes and run locally; no test relies on Copilot or network services at execution time.
+GitHub Copilot assisted with outlining the Supertest cases, adding an injectable Firebase token-verification boundary, and writing regression tests for invalid credentials, verified UID handling, request-parameter spoofing, and fail-closed verifier errors. It also helped shape the same-origin frontend token helper and review the Node 22-compatible Admin dependency overrides. The final code and tests were checked locally; tests do not rely on Copilot or external services at execution time.
 
 ### Continuous Integration (SCRUM-64)
 
@@ -263,15 +280,17 @@ docker build -t nextchapter-app:local .
 docker run --rm -p 8082:8080 -e PORT=8080 nextchapter-app:local
 ```
 
-The multi-stage `Dockerfile` uses Node.js 22, runs `npm ci --omit=dev` for production dependencies, copies only the server and required frontend files, and runs as the non-root `node` user. The container defaults to port `8080`; Cloud Run can supply its `PORT` environment variable. Firebase Web SDK configuration remains in `firebase-config.js` and is public client configuration, not a private key. Do not add service-account credentials or `.env` files to the image. `.dockerignore` excludes those files and local dependencies.
+The multi-stage `Dockerfile` uses Node.js 22, runs `npm ci --omit=dev` for production dependencies, copies only the server, authentication modules, and required frontend files, and runs as the non-root `node` user. The container defaults to port `8080`; Cloud Run can supply its `PORT` environment variable. Firebase Web SDK configuration remains in `firebase-config.js` and is public client configuration, not a private key. Do not add service-account credentials or `.env` files to the image. `.dockerignore` excludes those files and local dependencies.
 
 Local container checks: the image built successfully with `npm ci --omit=dev` and npm reported zero vulnerabilities. The Compose service became healthy on host port `8082`; `/api/health` returned `{"status":"healthy","application":"NextChapter"}`; the frontend, CSS, application scripts, and Firebase module routes returned HTTP 200; backend file paths were not served; and the runtime used the non-root `node` user. Browser checks confirmed that Firebase SDK 13.5.0 modules loaded and the sign-in interface initialized without browser console errors.
+
+Authentication foundation container validation: the Linux/amd64 image also built with the Node.js 22 runtime, Firebase Admin app/auth modules loaded in the container, and unauthenticated `/api/me` returned HTTP 401 while the health and homepage routes remained public. This smoke check does not verify a live Firebase token or Cloud Run runtime credentials.
 
 ### Unit 14 and Future Improvements
 
 Prioritized work for the next development milestone:
 
-1. **Secure backend authorization and Firestore integration:** Verify Firebase ID tokens on protected API routes and enforce per-user access with Firestore security rules before storing private data.
+1. **Secure backend authorization and Firestore integration:** Extend the `/api/me` token-verification foundation to user-data routes and enforce per-user ownership in the server before storing private data. Admin SDK calls bypass Firestore rules, so authorization must be enforced by the API; separately test any direct client Firestore access against security rules.
 2. **Student Community:** Replace demo feed content with persistent, shared student posts and supportive interactions, with appropriate moderation and safe rendering.
 3. **My Journey:** Build a personal, private-by-default timeline for milestones, reflections, skills, and goals, with intentional sharing controls.
 4. **Job and Internship Tracker:** Add personal applications, deadlines, interviews, follow-ups, and notes.
