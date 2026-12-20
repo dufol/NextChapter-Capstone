@@ -35,6 +35,7 @@
 			let communityState=createCommunityState(),communityGeneration=0;
 			let careerTracker={records:[],loaded:false,loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
 			let careerGoalsState=createCareerGoalsState();
+			let careerRecordStates={resumes:createCareerRecordState(),skills:createCareerRecordState()};
 			let careerPageGeneration=0,careerRequestGeneration=0;
 			const save=(key='posts',value=posts)=>localStorage.setItem(storageKey(key),JSON.stringify(value));
 			const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -419,9 +420,20 @@
 					draft:null,requestGeneration:0,
 				};
 			}
+			function createCareerRecordState(){
+				return {
+					records:[],loaded:false,loading:false,pending:false,error:'',notice:'',
+					editingId:null,draft:null,requestGeneration:0,
+				};
+			}
 			function resetCareerGoals(){
 				careerGoalsState.requestGeneration++;
 				careerGoalsState=createCareerGoalsState();
+			}
+			function resetCareerRecords(){
+				careerRecordStates.resumes.requestGeneration++;
+				careerRecordStates.skills.requestGeneration++;
+				careerRecordStates={resumes:createCareerRecordState(),skills:createCareerRecordState()};
 			}
 			function isCurrentCareerRequest(uid,pageGeneration){
 				return currentUser?.uid===uid&&authenticatedUid===uid&&activeView==='career'&&careerPageGeneration===pageGeneration;
@@ -647,6 +659,187 @@
 					}
 				}
 			}
+			function careerRecordConfig(kind){
+				return kind==='resume'
+					?{key:'resumes',endpoint:'/api/resumes',label:'resume'}
+					:{key:'skills',endpoint:'/api/skills',label:'skill'};
+			}
+			function careerRecordApiError(status,kind,action){
+				const label=kind==='resume'?'resume':'skill';
+				if(status===400)return `Please check the ${label} details and try again.`;
+				if(status===401)return 'Your session may have expired. Sign in again to manage private career records.';
+				if(status===403)return 'This account cannot access these private career records.';
+				if(status===404)return `This ${label} is no longer available.`;
+				if(status===503)return `Your ${kind==='resume'?'resumes':'skills'} are temporarily unavailable. Try again shortly.`;
+				return `We could not ${action} your ${label}. Please try again.`;
+			}
+			function readCareerRecordForm(kind,form){
+				const values=new FormData(form);
+				const text=name=>String(values.get(name)||'').trim();
+				if(kind==='resume'){
+					return {
+						name:text('name'),
+						version:text('version'),
+						updatedDate:text('updatedDate'),
+					};
+				}
+				return {
+					name:text('name'),
+					category:text('category'),
+					proficiency:text('proficiency'),
+					improvementPriority:form.elements.improvementPriority.checked,
+				};
+			}
+			function validCareerCalendarDate(value){
+				if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+				const parsed=new Date(`${value}T00:00:00.000Z`);
+				return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;
+			}
+			async function loadCareerRecords(kind,pageGeneration){
+				const config=careerRecordConfig(kind);
+				const state=careerRecordStates[config.key];
+				const uid=currentUser?.uid;
+				if(!uid||!isCurrentCareerRequest(uid,pageGeneration))return;
+				const requestGeneration=++state.requestGeneration;
+				const isCurrent=()=>careerRecordStates[config.key]===state
+					&&state.requestGeneration===requestGeneration
+					&&isCurrentCareerRequest(uid,pageGeneration);
+				state.loading=true;
+				state.error='';
+				state.notice='';
+				render();
+				try{
+					const response=await authenticatedApiRequest(config.endpoint);
+					if(!isCurrent())return;
+					if(response.status!==200){
+						state.error=careerRecordApiError(response.status,kind,'load');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(!Array.isArray(payload?.[config.key]))throw new Error(`Invalid ${config.key} response.`);
+					state.records=payload[config.key];
+					state.loaded=true;
+				}catch{
+					if(isCurrent())state.error=`Could not load your ${config.key}. Check your connection and try again.`;
+				}finally{
+					if(isCurrent()){
+						state.loading=false;
+						render();
+					}
+				}
+			}
+			async function submitCareerRecord(kind,form){
+				const config=careerRecordConfig(kind);
+				const state=careerRecordStates[config.key];
+				if(state.pending||state.loading||!currentUser?.uid)return;
+				const fields=readCareerRecordForm(kind,form);
+				const valid=kind==='resume'
+					?Boolean(fields.name&&fields.name.length<=120&&fields.version&&fields.version.length<=40&&validCareerCalendarDate(fields.updatedDate))
+					:Boolean(fields.name&&fields.name.length<=100&&['Professional','Technical'].includes(fields.category)
+						&&['Beginner','Intermediate','Advanced'].includes(fields.proficiency)
+						&&typeof fields.improvementPriority==='boolean');
+				if(!valid){
+					state.error=kind==='resume'
+						?'Enter a name, version, and valid update date for this resume.'
+						:'Enter a skill name, category, proficiency, and improvement priority.';
+					render();
+					return;
+				}
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				const editingId=state.editingId;
+				const hadLoadedList=state.loaded;
+				state.draft=fields;
+				state.pending=true;
+				state.error='';
+				state.notice='';
+				state.requestGeneration++;
+				render();
+				const isCurrent=()=>careerRecordStates[config.key]===state
+					&&isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(
+						editingId?`${config.endpoint}/${encodeURIComponent(editingId)}`:config.endpoint,
+						{
+							method:editingId?'PATCH':'POST',
+							headers:{'Content-Type':'application/json'},
+							body:JSON.stringify(fields),
+						},
+					);
+					if(!isCurrent())return;
+					const expectedStatus=editingId?200:201;
+					if(response.status!==expectedStatus){
+						if(response.status===404&&editingId){
+							state.records=state.records.filter(record=>record.id!==editingId);
+							state.editingId=null;
+							state.draft=null;
+						}
+						state.error=careerRecordApiError(response.status,kind,editingId?'update':'save');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(typeof payload?.record?.id!=='string')throw new Error(`Invalid ${config.label} response.`);
+					if(editingId){
+						state.records=state.records.map(record=>record.id===editingId?payload.record:record);
+					}else if(hadLoadedList){
+						state.records=[payload.record,...state.records];
+					}else{
+						await loadCareerRecords(kind,pageGeneration);
+						if(!isCurrent())return;
+					}
+					state.editingId=null;
+					state.draft=null;
+					state.notice=`${kind==='resume'?'Resume':'Skill'} ${editingId?'updated':'added'}.`;
+				}catch{
+					if(isCurrent())state.error=`We could not confirm the save. Refresh your ${config.key} before trying again.`;
+				}finally{
+					if(isCurrent()){
+						state.pending=false;
+						render();
+					}
+				}
+			}
+			async function deleteCareerRecord(kind,recordId){
+				const config=careerRecordConfig(kind);
+				const state=careerRecordStates[config.key];
+				if(state.pending||state.loading||!currentUser?.uid)return;
+				if(!window.confirm(`Delete this ${config.label}? This cannot be undone.`))return;
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				state.pending=true;
+				state.error='';
+				state.notice='';
+				state.requestGeneration++;
+				render();
+				const isCurrent=()=>careerRecordStates[config.key]===state
+					&&isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(
+						`${config.endpoint}/${encodeURIComponent(recordId)}`,
+						{method:'DELETE'},
+					);
+					if(!isCurrent())return;
+					if(response.status===204||response.status===404){
+						state.records=state.records.filter(record=>record.id!==recordId);
+						state.editingId=state.editingId===recordId?null:state.editingId;
+						state.draft=state.editingId?state.draft:null;
+						state.notice=response.status===204
+							?`${kind==='resume'?'Resume':'Skill'} deleted.`
+							:`${kind==='resume'?'Resume':'Skill'} was already removed.`;
+					}else{
+						state.error=careerRecordApiError(response.status,kind,'delete');
+					}
+				}catch{
+					if(isCurrent())state.error=`We could not confirm deletion. Refresh your ${config.key} before trying again.`;
+				}finally{
+					if(isCurrent()){
+						state.pending=false;
+						render();
+					}
+				}
+			}
 			async function submitCareerApplication(form){
 				if(careerTracker.pending||careerTracker.loading||!currentUser?.uid)return;
 				const fields=readCareerForm(form);
@@ -812,6 +1005,34 @@
 					:'<div class="empty-state tracker-empty"><div class="empty-icon">↗</div><h3>No career goals yet</h3><p>Add a private goal to define a next step that matters to you.</p></div>';
 				return `<section class="career-goals panel page-panel" aria-labelledby="careerGoalsHeading"><div class="career-goals-intro"><div class="eyebrow">PRIVATE TO YOU</div><h2 id="careerGoalsHeading">Career Goals</h2><p class="page-sub">Set a direction, track your progress, and adjust as you grow. Goals are never shared with the community.</p></div>${careerGoalsState.notice?`<p class="tracker-message tracker-success" role="status">${esc(careerGoalsState.notice)}</p>`:''}${careerGoalsState.error?`<p class="tracker-message tracker-error" role="alert">${esc(careerGoalsState.error)} <button class="secondary-btn" type="button" data-career-goal-action="retry" ${careerGoalsState.loading?'disabled':''}>Try again</button></p>`:''}<h3 class="tracker-form-heading">Add a career goal</h3><form id="careerGoalForm"><div class="form-grid"><div class="field"><label for="careerGoalTitle">Goal title</label><input id="careerGoalTitle" name="title" required maxlength="120" value="${esc(draft.title)}" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}></div><div class="field"><label for="careerGoalDate">Optional target date</label><input id="careerGoalDate" name="targetDate" type="date" value="${esc(draft.targetDate||'')}" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}></div><div class="field full"><label for="careerGoalDescription">Description</label><textarea id="careerGoalDescription" name="description" required maxlength="2000" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}>${esc(draft.description)}</textarea></div></div><div class="form-actions"><button class="primary-btn" type="submit" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}>${careerGoalsState.pending?'Saving…':'Add goal'}</button></div></form><div class="career-goals-list-heading"><h3>Your goals</h3>${careerGoalsState.loading&&careerGoalsState.loaded?'<span class="tracker-loading" role="status">Refreshing…</span>':''}</div>${content}</section>`;
 			}
+			function careerResourceView(kind){
+				const config=careerRecordConfig(kind);
+				const state=careerRecordStates[config.key];
+				const resume=kind==='resume';
+				const heading=resume?'Resume metadata':'Professional and technical skills';
+				const idPrefix=resume?'resume':'skill';
+				const draft=state.draft||(resume
+					?{name:'',version:'',updatedDate:''}
+					:{name:'',category:'Professional',proficiency:'Beginner',improvementPriority:false});
+				const disabled=state.pending||state.loading?'disabled':'';
+				const records=state.records;
+				const recordRows=records.map(record=>resume
+					?`<article class="career-record-card"><div class="career-record-copy"><h3>${esc(record.name)}</h3><p>Version ${esc(record.version)} · Updated ${esc(record.updatedDate)}</p></div><div class="career-record-actions"><button class="secondary-btn" type="button" data-career-record-action="edit" data-resource="${kind}" data-record-id="${esc(record.id)}" ${disabled}>Edit</button><button class="secondary-btn application-delete" type="button" data-career-record-action="delete" data-resource="${kind}" data-record-id="${esc(record.id)}" ${disabled}>Delete</button></div></article>`
+					:`<article class="career-record-card"><div class="career-record-copy"><h3>${esc(record.name)}</h3><p>${esc(record.category)} · ${esc(record.proficiency)}</p><span class="career-priority ${record.improvementPriority?'is-priority':''}">${record.improvementPriority?'Priority to improve':'No improvement priority set'}</span></div><div class="career-record-actions"><button class="secondary-btn" type="button" data-career-record-action="edit" data-resource="${kind}" data-record-id="${esc(record.id)}" ${disabled}>Edit</button><button class="secondary-btn application-delete" type="button" data-career-record-action="delete" data-resource="${kind}" data-record-id="${esc(record.id)}" ${disabled}>Delete</button></div></article>`
+				).join('');
+				const formFields=resume
+					?`<div class="field"><label for="resumeName">Resume name</label><input id="resumeName" name="name" required maxlength="120" value="${esc(draft.name)}" ${disabled}></div><div class="field"><label for="resumeVersion">Version</label><input id="resumeVersion" name="version" required maxlength="40" value="${esc(draft.version)}" ${disabled}></div><div class="field"><label for="resumeUpdatedDate">Resume update date</label><input id="resumeUpdatedDate" name="updatedDate" type="date" required value="${esc(draft.updatedDate||'')}" ${disabled}></div>`
+					:`<div class="field"><label for="skillName">Skill name</label><input id="skillName" name="name" required maxlength="100" value="${esc(draft.name)}" ${disabled}></div><div class="field"><label for="skillCategory">Category</label><select id="skillCategory" name="category" ${disabled}><option ${draft.category==='Professional'?'selected':''}>Professional</option><option ${draft.category==='Technical'?'selected':''}>Technical</option></select></div><div class="field"><label for="skillProficiency">Proficiency</label><select id="skillProficiency" name="proficiency" ${disabled}><option ${draft.proficiency==='Beginner'?'selected':''}>Beginner</option><option ${draft.proficiency==='Intermediate'?'selected':''}>Intermediate</option><option ${draft.proficiency==='Advanced'?'selected':''}>Advanced</option></select></div><div class="field career-priority-field"><label for="skillImprovementPriority">Improvement priority</label><input id="skillImprovementPriority" name="improvementPriority" type="checkbox" ${draft.improvementPriority?'checked':''} ${disabled}><span class="page-sub">I want to improve this skill</span></div>`;
+				const emptyMessage=resume?'No resume metadata yet. Add a name, version, and update date.':'No skills yet. Add professional or technical skills and track your development.';
+				const listContent=state.loading&&!state.loaded
+					?`<p class="tracker-loading" role="status">Loading your private ${config.key}…</p>`
+					:!state.loaded
+					?''
+					:records.length
+					?`<div class="career-record-list">${recordRows}</div>`
+					:`<div class="empty-state tracker-empty"><div class="empty-icon">${resume?'▤':'✦'}</div><h3>${resume?'No resumes recorded':'No skills recorded'}</h3><p>${emptyMessage}</p></div>`;
+				return `<section class="career-resource panel page-panel" aria-labelledby="${idPrefix}SectionHeading"><div class="career-resource-heading"><div class="eyebrow">PRIVATE TO YOU</div><h2 id="${idPrefix}SectionHeading">${heading}</h2><p class="page-sub">${resume?'Track resume names and versions only; file uploads are not supported.':'Track proficiency and mark skills you want to improve.'}</p></div>${state.notice?`<p class="tracker-message tracker-success" role="status">${esc(state.notice)}</p>`:''}${state.error?`<p class="tracker-message tracker-error" role="alert">${esc(state.error)} <button class="secondary-btn" type="button" data-career-record-action="retry" data-resource="${kind}" ${state.loading?'disabled':''}>Try again</button></p>`:''}<h3 class="tracker-form-heading">${state.editingId?'Edit':'Add'} ${config.label}</h3><form data-career-resource-form="${kind}"><div class="form-grid">${formFields}</div><div class="form-actions"><button class="primary-btn" type="submit" ${disabled}>${state.pending?'Saving…':state.editingId?'Save changes':`Add ${config.label}`}</button>${state.editingId?`<button class="secondary-btn" type="button" data-career-record-action="cancel" data-resource="${kind}" ${disabled}>Cancel</button>`:''}</div></form><div class="career-resource-list-heading"><h3>Your ${config.key}</h3>${state.loading&&state.loaded?'<span class="tracker-loading" role="status">Refreshing…</span>':''}</div>${listContent}</section>`;
+			}
 			function rightbar(){return `<section class="panel welcome-card"><div class="hello">A NOTE FOR YOU</div><h3>Small steps are still steps.</h3><p>Your story is unfolding at its own pace.</p><button data-view="journey">See your journey&nbsp; →</button></section><section class="panel"><h3 class="panel-heading">People you may know</h3>${people.slice(0,3).map(p=>`<div class="person-row"><span class="avatar small">${esc(p.initials)}</span><div class="person-info"><strong>${esc(p.name)}</strong><span>${esc(p.major)}</span></div><button class="follow-btn ${load('following',[]).includes(p.name)?'following':''}" data-action="follow" data-name="${esc(p.name)}">${load('following',[]).includes(p.name)?'✓':'+'}</button></div>`).join('')}<button class="panel-link" data-view="explore">Discover more students →</button></section><section class="panel"><h3 class="panel-heading">Trending with students</h3><div class="trend"><span class="trend-num">01</span><div><strong>#FirstGenStories</strong><span>2.4k students sharing</span></div></div><div class="trend"><span class="trend-num">02</span><div><strong>#InternshipSeason</strong><span>1.8k students sharing</span></div></div><button class="panel-link" data-view="explore">Explore conversations →</button></section><div class="footer-meta">About · Community guidelines · Privacy<br>© 2025 NextChapter</div>`}
 			function render(){
 				buildNav();
@@ -820,7 +1041,9 @@
 				if(activeView==='career'){
 					main.querySelector('.career-feature')?.insertAdjacentHTML(
 						'afterend',
-						careerDashboardView()+careerGoalsView()+careerTrackerView(),
+						careerDashboardView()+careerGoalsView()
+							+careerResourceView('resume')+careerResourceView('skill')
+							+careerTrackerView(),
 					);
 					if(careerTracker.error){
 						main.querySelector('.career-tracker .tracker-empty')?.remove();
@@ -836,6 +1059,12 @@
 					}
 					if(careerGoalsState.loading||careerGoalsState.pending){
 						main.querySelectorAll('[data-career-goal-action="delete"],[data-career-goal-status]').forEach(control=>{control.disabled=true});
+					}
+					for(const kind of ['resume','skill']){
+						const state=careerRecordStates[careerRecordConfig(kind).key];
+						if(state.loading||state.pending){
+							main.querySelectorAll(`[data-career-record-action][data-resource="${kind}"]`).forEach(control=>{control.disabled=true});
+						}
 					}
 				}
 				document.getElementById('rightbar').innerHTML=rightbar();
@@ -857,7 +1086,7 @@
 					home:'Shared posts below are stored in Firestore. Sample posts and their likes, comments, and saves are browser-local demos and are not migrated.',
 					create:'New posts and comments are shared through the authenticated community API; private career records remain separate.',
 					journey:'The timeline below contains demonstration milestones only. Your private career goals are managed separately on the Career page and are not published here.',
-					career:'Applications and goals are private records loaded through authenticated APIs. Goals are never published to the community; local sample interactions do not sync.',
+					career:'Applications, goals, resume metadata, and skills are private records loaded through authenticated APIs. They are never published to the community; local sample interactions do not sync.',
 					explore:'Shared posts are real community records. Student profiles, trend counts, and follows remain sample or browser-local demonstrations.',
 					saved:'Saved posts and likes are browser-local prototype interactions; saving does not affect shared Firestore posts.',
 				};
@@ -872,9 +1101,14 @@
 				main.focus({preventScroll:true});
 			}
 			function go(view){
+				if(view==='career'&&activeView==='career'){
+					window.scrollTo({top:0,behavior:'smooth'});
+					return;
+				}
 				if(activeView==='career'&&view!=='career'){
 					resetCareerTracker();
 					resetCareerGoals();
+					resetCareerRecords();
 				}
 				careerPageGeneration++;
 				activeView=view;
@@ -884,6 +1118,8 @@
 				if(view==='career'){
 					void loadCareerApplications(careerPageGeneration);
 					void loadCareerGoals(careerPageGeneration);
+					void loadCareerRecords('resume',careerPageGeneration);
+					void loadCareerRecords('skill',careerPageGeneration);
 				}
 			}
 			document.addEventListener('click',event=>{
@@ -948,11 +1184,48 @@
 					void deleteCareerGoal(action.dataset.goalId);
 				}
 			});
+			document.addEventListener('click',event=>{
+				const action=event.target.closest('[data-career-record-action]');
+				if(!action)return;
+				event.preventDefault();
+				const kind=action.dataset.resource;
+				const config=careerRecordConfig(kind);
+				const state=careerRecordStates[config.key];
+				if(state.pending||state.loading)return;
+				if(action.dataset.careerRecordAction==='retry'){
+					void loadCareerRecords(kind,careerPageGeneration);
+				}else if(state.pending||state.loading){
+					return;
+				}else if(action.dataset.careerRecordAction==='edit'){
+					const record=state.records.find(item=>item.id===action.dataset.recordId);
+					if(!record)return;
+					state.editingId=record.id;
+					state.draft=kind==='resume'
+						?{name:record.name,version:record.version,updatedDate:record.updatedDate}
+						:{name:record.name,category:record.category,proficiency:record.proficiency,improvementPriority:record.improvementPriority};
+					state.error='';
+					state.notice='';
+					render();
+					document.getElementById(kind==='resume'?'resumeName':'skillName')?.focus();
+				}else if(action.dataset.careerRecordAction==='cancel'){
+					state.editingId=null;
+					state.draft=null;
+					state.error='';
+					render();
+				}else if(action.dataset.careerRecordAction==='delete'){
+					void deleteCareerRecord(kind,action.dataset.recordId);
+				}
+			});
 			document.addEventListener('input',event=>{
 				const form=event.target.closest('[data-career-form]');
 				if(form)careerTracker.draft=readCareerForm(form);
 				const goalForm=event.target.closest('#careerGoalForm');
 				if(goalForm)careerGoalsState.draft=readCareerGoalForm(goalForm);
+				const resourceForm=event.target.closest('[data-career-resource-form]');
+				if(resourceForm){
+					const kind=resourceForm.dataset.careerResourceForm;
+					careerRecordStates[careerRecordConfig(kind).key].draft=readCareerRecordForm(kind,resourceForm);
+				}
 				if(event.target.form?.id==='postForm'&&event.target.name==='text')communityState.postDraft.text=event.target.value;
 			});
 			document.addEventListener('change',event=>{
@@ -960,6 +1233,11 @@
 				if(form)careerTracker.draft=readCareerForm(form);
 				const goalForm=event.target.closest('#careerGoalForm');
 				if(goalForm)careerGoalsState.draft=readCareerGoalForm(goalForm);
+				const resourceForm=event.target.closest('[data-career-resource-form]');
+				if(resourceForm){
+					const kind=resourceForm.dataset.careerResourceForm;
+					careerRecordStates[careerRecordConfig(kind).key].draft=readCareerRecordForm(kind,resourceForm);
+				}
 				if(event.target.form?.id==='postForm'&&event.target.name==='category')communityState.postDraft.category=event.target.value;
 				if(event.target.matches('[data-career-goal-status]')){
 					void updateCareerGoalStatus(event.target.dataset.goalId,event.target.value);
@@ -976,6 +1254,12 @@
 				if(goalForm){
 					event.preventDefault();
 					void submitCareerGoal(goalForm);
+					return;
+				}
+				const resourceForm=event.target.closest('[data-career-resource-form]');
+				if(resourceForm){
+					event.preventDefault();
+					void submitCareerRecord(resourceForm.dataset.careerResourceForm,resourceForm);
 				}
 			});
 			document.addEventListener('change',e=>{
@@ -997,6 +1281,7 @@
 			function clearAccountContent(){
 				resetCareerTracker();
 				resetCareerGoals();
+				resetCareerRecords();
 				careerPageGeneration++;
 				communityGeneration++;
 				communityState=createCommunityState();
@@ -1029,6 +1314,7 @@
 				else if(activeView==='career'){
 					resetCareerTracker();
 					resetCareerGoals();
+					resetCareerRecords();
 					careerPageGeneration++;
 				}
 				authenticatedUid=user.uid;

@@ -8,6 +8,7 @@ const { getFirebaseFirestore } = require('./firebase-admin');
 const { createCareerGoalRouter } = require('./career-goals');
 const { createCommunityRouter } = require('./community-posts');
 const { createJobApplicationRouter } = require('./job-applications');
+const { createResumeSkillsRouter } = require('./resume-skills');
 
 const frontendDirectory = path.resolve(__dirname, '..');
 
@@ -45,6 +46,11 @@ function createApp({
 	}));
 
 	app.use('/api/career-goals', createCareerGoalRouter({
+		authenticate: requireFirebaseUser,
+		getFirestore,
+	}));
+
+	app.use('/api', createResumeSkillsRouter({
 		authenticate: requireFirebaseUser,
 		getFirestore,
 	}));
