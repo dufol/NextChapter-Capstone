@@ -84,3 +84,83 @@ test('returns an empty match set while retaining the total and summary', async (
 		summary: { total: 0, interviewing: 0, offers: 0 },
 	});
 });
+
+test('summarizes all application stages independently of the selected filter', async () => {
+	const { getApplicationFilterResult, getCareerDashboardSummary } = await loadApplicationFilters();
+	const records = [
+		{ id: '1', status: 'saved' },
+		{ id: '2', status: 'applied' },
+		{ id: '3', status: 'interviewing' },
+		{ id: '4', status: 'offer' },
+		{ id: '5', status: 'rejected' },
+		{ id: '6', status: 'withdrawn' },
+	];
+	const filtered = getApplicationFilterResult(records, 'offer');
+
+	assert.equal(filtered.matchingCount, 1);
+	assert.deepEqual(getCareerDashboardSummary(records, []), {
+		applications: {
+			total: 6,
+			byStatus: {
+				saved: 1,
+				applied: 1,
+				interviewing: 1,
+				offer: 1,
+				rejected: 1,
+				withdrawn: 1,
+			},
+		},
+		goals: {
+			total: 0,
+			completed: 0,
+			incomplete: 0,
+			completionPercentage: 0,
+		},
+	});
+});
+
+test('summarizes goal completion and updates when the records change', async () => {
+	const { getCareerDashboardSummary } = await loadApplicationFilters();
+	const goals = [
+		{ status: 'Completed' },
+		{ status: 'In Progress' },
+		{ status: 'Not Started' },
+	];
+
+	assert.deepEqual(getCareerDashboardSummary([], goals).goals, {
+		total: 3,
+		completed: 1,
+		incomplete: 2,
+		completionPercentage: 33,
+	});
+	assert.deepEqual(getCareerDashboardSummary([], goals.slice(0, 1)).goals, {
+		total: 1,
+		completed: 1,
+		incomplete: 0,
+		completionPercentage: 100,
+	});
+});
+
+test('dashboard application counts update after status changes and deletion', async () => {
+	const { getCareerDashboardSummary } = await loadApplicationFilters();
+	const records = [
+		{ id: '1', status: 'saved' },
+		{ id: '2', status: 'interviewing' },
+	];
+	const changed = [
+		{ ...records[0], status: 'applied' },
+	];
+
+	assert.equal(getCareerDashboardSummary(records, []).applications.byStatus.saved, 1);
+	assert.deepEqual(getCareerDashboardSummary(changed, []).applications, {
+		total: 1,
+		byStatus: {
+			saved: 0,
+			applied: 1,
+			interviewing: 0,
+			offer: 0,
+			rejected: 0,
+			withdrawn: 0,
+		},
+	});
+});

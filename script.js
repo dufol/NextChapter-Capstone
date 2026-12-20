@@ -1,5 +1,5 @@
 	(async()=>{
-		let authModule,applicationFilterOptions,applicationStatuses,getApplicationFilterResult;
+		let authModule,applicationFilterOptions,applicationStatuses,careerGoalStatuses,getApplicationFilterResult,getCareerDashboardSummary;
 		try{
 			const [loadedAuthModule, applicationFilterModule]=await Promise.all([
 				import('./auth.js'),
@@ -8,7 +8,9 @@
 			authModule=loadedAuthModule;
 			applicationFilterOptions=applicationFilterModule.applicationFilterOptions;
 			applicationStatuses=applicationFilterModule.applicationStatuses;
+			careerGoalStatuses=applicationFilterModule.careerGoalStatuses;
 			getApplicationFilterResult=applicationFilterModule.getApplicationFilterResult;
+			getCareerDashboardSummary=applicationFilterModule.getCareerDashboardSummary;
 		}catch(error){
 			console.error('Unable to load the authentication module.',error);
 			document.getElementById('authScreen').innerHTML='<section class="auth-card" role="alert"><h1 class="auth-heading">Sign-in is temporarily unavailable.</h1><p class="auth-copy">Check your connection and reload the page to try again.</p></section>';
@@ -31,7 +33,8 @@
 			const load=(key,fallback)=>{if(!currentUser?.uid)return fallback;try{const v=JSON.parse(localStorage.getItem(storageKey(key)));return v===null?fallback:v}catch{return fallback}};
 			let posts=[],authenticatedUid=null,activeView='home',activeCategory='All posts',searchTerm='',commentsOpen={},toastTimer;
 			let communityState=createCommunityState(),communityGeneration=0;
-			let careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
+			let careerTracker={records:[],loaded:false,loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
+			let careerGoalsState=createCareerGoalsState();
 			let careerPageGeneration=0,careerRequestGeneration=0;
 			const save=(key='posts',value=posts)=>localStorage.setItem(storageKey(key),JSON.stringify(value));
 			const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -408,7 +411,17 @@
 			}
 			function resetCareerTracker(){
 				careerRequestGeneration++;
-				careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
+				careerTracker={records:[],loaded:false,loading:false,pending:false,error:'',notice:'',editingId:null,draft:null,statusFilter:'all'};
+			}
+			function createCareerGoalsState(){
+				return {
+					records:[],loaded:false,loading:false,pending:false,error:'',notice:'',
+					draft:null,requestGeneration:0,
+				};
+			}
+			function resetCareerGoals(){
+				careerGoalsState.requestGeneration++;
+				careerGoalsState=createCareerGoalsState();
 			}
 			function isCurrentCareerRequest(uid,pageGeneration){
 				return currentUser?.uid===uid&&authenticatedUid===uid&&activeView==='career'&&careerPageGeneration===pageGeneration;
@@ -456,11 +469,180 @@
 					if(!isCurrent())return;
 					if(!Array.isArray(payload?.records))throw new Error('Invalid application list response.');
 					careerTracker.records=payload.records;
+					careerTracker.loaded=true;
 				}catch{
 					if(isCurrent())careerTracker.error='Could not load your applications. Check your connection and try again.';
 				}finally{
 					if(isCurrent()){
 						careerTracker.loading=false;
+						render();
+					}
+				}
+			}
+			function careerGoalApiError(status,action){
+				if(status===400)return 'Please check the goal details and try again.';
+				if(status===401)return 'Your session may have expired. Sign in again to manage goals.';
+				if(status===403)return 'This account cannot access these career goals.';
+				if(status===404)return 'This career goal is no longer available.';
+				if(status===503)return 'Career goals are temporarily unavailable. Try again shortly.';
+				return `We could not ${action} your career goal. Please try again.`;
+			}
+			function readCareerGoalForm(form){
+				const values=new FormData(form);
+				return {
+					title:String(values.get('title')||'').trim(),
+					description:String(values.get('description')||'').trim(),
+					targetDate:String(values.get('targetDate')||'')||null,
+				};
+			}
+			async function loadCareerGoals(pageGeneration){
+				const uid=currentUser?.uid;
+				if(!uid||!isCurrentCareerRequest(uid,pageGeneration))return;
+				const requestGeneration=++careerGoalsState.requestGeneration;
+				const isCurrent=()=>careerGoalsState.requestGeneration===requestGeneration
+					&&isCurrentCareerRequest(uid,pageGeneration);
+				careerGoalsState.loading=true;
+				careerGoalsState.error='';
+				careerGoalsState.notice='';
+				render();
+				try{
+					const response=await authenticatedApiRequest('/api/career-goals');
+					if(!isCurrent())return;
+					if(response.status!==200){
+						careerGoalsState.error=careerGoalApiError(response.status,'load');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(!Array.isArray(payload?.goals))throw new Error('Invalid career goals response.');
+					careerGoalsState.records=payload.goals;
+					careerGoalsState.loaded=true;
+				}catch{
+					if(isCurrent())careerGoalsState.error='Could not load your career goals. Check your connection and try again.';
+				}finally{
+					if(isCurrent()){
+						careerGoalsState.loading=false;
+						render();
+					}
+				}
+			}
+			async function submitCareerGoal(form){
+				if(careerGoalsState.pending||careerGoalsState.loading||!currentUser?.uid)return;
+				const fields=readCareerGoalForm(form);
+				if(!fields.title||!fields.description||fields.title.length>120||fields.description.length>2000){
+					careerGoalsState.error='Enter a title (up to 120 characters) and description (up to 2,000 characters).';
+					render();
+					return;
+				}
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				const hadLoadedList=careerGoalsState.loaded;
+				careerGoalsState.draft=fields;
+				careerGoalsState.pending=true;
+				careerGoalsState.error='';
+				careerGoalsState.notice='';
+				careerGoalsState.requestGeneration++;
+				render();
+				const isCurrent=()=>isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest('/api/career-goals',{
+						method:'POST',
+						headers:{'Content-Type':'application/json'},
+						body:JSON.stringify(fields),
+					});
+					if(!isCurrent())return;
+					if(response.status!==201){
+						careerGoalsState.error=careerGoalApiError(response.status,'save');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(typeof payload?.goal?.id!=='string')throw new Error('Invalid career goal create response.');
+					if(hadLoadedList){
+						careerGoalsState.records=[payload.goal,...careerGoalsState.records];
+					}else{
+						await loadCareerGoals(pageGeneration);
+						if(!isCurrent())return;
+					}
+					careerGoalsState.draft=null;
+					careerGoalsState.notice='Career goal added privately.';
+				}catch{
+					if(isCurrent())careerGoalsState.error='We could not confirm the save. Refresh your career goals before trying again.';
+				}finally{
+					if(isCurrent()){
+						careerGoalsState.pending=false;
+						render();
+					}
+				}
+			}
+			async function updateCareerGoalStatus(goalId,status){
+				if(careerGoalsState.pending||careerGoalsState.loading||!careerGoalStatuses.includes(status))return;
+				const uid=currentUser?.uid;
+				if(!uid)return;
+				const pageGeneration=careerPageGeneration;
+				careerGoalsState.pending=true;
+				careerGoalsState.error='';
+				careerGoalsState.notice='';
+				careerGoalsState.requestGeneration++;
+				render();
+				const isCurrent=()=>isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(`/api/career-goals/${encodeURIComponent(goalId)}`,{
+						method:'PATCH',
+						headers:{'Content-Type':'application/json'},
+						body:JSON.stringify({status}),
+					});
+					if(!isCurrent())return;
+					if(response.status===404){
+						careerGoalsState.records=careerGoalsState.records.filter(goal=>goal.id!==goalId);
+						careerGoalsState.error=careerGoalApiError(response.status,'update');
+						return;
+					}
+					if(response.status!==200){
+						careerGoalsState.error=careerGoalApiError(response.status,'update');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(payload?.goal?.id!==goalId||!careerGoalStatuses.includes(payload.goal.status)){
+						throw new Error('Invalid career goal update response.');
+					}
+					careerGoalsState.records=careerGoalsState.records.map(goal=>goal.id===goalId?payload.goal:goal);
+					careerGoalsState.notice='Career goal status updated.';
+				}catch{
+					if(isCurrent())careerGoalsState.error='We could not confirm the status update. Refresh your career goals before trying again.';
+				}finally{
+					if(isCurrent()){
+						careerGoalsState.pending=false;
+						render();
+					}
+				}
+			}
+			async function deleteCareerGoal(goalId){
+				if(careerGoalsState.pending||careerGoalsState.loading||!currentUser?.uid)return;
+				if(!window.confirm('Delete this career goal? This cannot be undone.'))return;
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				careerGoalsState.pending=true;
+				careerGoalsState.error='';
+				careerGoalsState.notice='';
+				careerGoalsState.requestGeneration++;
+				render();
+				const isCurrent=()=>isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(`/api/career-goals/${encodeURIComponent(goalId)}`,{method:'DELETE'});
+					if(!isCurrent())return;
+					if(response.status===204||response.status===404){
+						careerGoalsState.records=careerGoalsState.records.filter(goal=>goal.id!==goalId);
+						careerGoalsState.notice=response.status===204?'Career goal deleted.':'Career goal was already removed.';
+					}else{
+						careerGoalsState.error=careerGoalApiError(response.status,'delete');
+					}
+				}catch{
+					if(isCurrent())careerGoalsState.error='We could not confirm deletion. Refresh your career goals before trying again.';
+				}finally{
+					if(isCurrent()){
+						careerGoalsState.pending=false;
 						render();
 					}
 				}
@@ -471,6 +653,7 @@
 				const editingId=careerTracker.editingId;
 				const uid=currentUser.uid;
 				const pageGeneration=careerPageGeneration;
+				const hadLoadedList=careerTracker.loaded;
 				careerTracker.draft=fields;
 				careerTracker.pending=true;
 				careerTracker.error='';
@@ -497,7 +680,12 @@
 						const payload=await response.json();
 						if(!isCurrent())return;
 						if(typeof payload?.record?.id!=='string')throw new Error('Invalid application create response.');
-						careerTracker.records=[payload.record,...careerTracker.records];
+						if(hadLoadedList){
+							careerTracker.records=[payload.record,...careerTracker.records];
+						}else{
+							await loadCareerApplications(pageGeneration);
+							if(!isCurrent())return;
+						}
 						careerTracker.draft=null;
 						careerTracker.notice='Application added.';
 					}else{
@@ -565,7 +753,7 @@
 			function filteredPosts(category='All posts'){return posts.filter(p=>{const categoryMatch=category==='All posts'||p.category===category;const text=[p.name,p.university,p.major,p.category,p.text].join(' ').toLowerCase();return categoryMatch&&(!searchTerm||text.includes(searchTerm.toLowerCase()))})}
 			function feedView(){const cats=['All posts','College Life','Career','Academic','Achievement','Advice'];const filtered=filteredPosts(activeCategory);return `${header('Your feed','Stories, milestones, and ideas from students finding their way.','YOUR NEXT CHAPTER')} ${composer()}<div class="feed-tools"><span class="feed-title">Your community</span><select class="filter-select" id="categoryFilter" aria-label="Filter posts">${cats.map(c=>`<option ${activeCategory===c?'selected':''}>${c}</option>`).join('')}</select></div><section class="shared-feed"><h2 class="section-title">Shared community posts</h2>${sharedCommunityFeed(activeCategory)}</section><section class="demo-feed"><h2 class="section-title">Sample stories</h2><p class="community-message">Demonstration and legacy browser-local posts. Likes, comments, and saves here are not shared.</p>${filtered.length?filtered.map(postCard).join(''):`<div class="empty-state"><div class="empty-icon">⌕</div><h3>No sample stories match</h3><p>Try another search or category.</p><button class="secondary-btn" data-action="clear-search">Clear filters</button></div>`}</section>`}
 			function createView(){const draft=communityState.postDraft;const categories=['College Life','Career','Academic','Achievement','Advice'];return `${header('Share your chapter','Your experience could be exactly what someone else needs to hear.','CREATE SOMETHING MEANINGFUL')}<section class="panel page-panel"><p class="community-message">This post will be shared with authenticated NextChapter members and stored separately from your private career records.</p>${communityState.postError?`<p class="community-message community-error" role="alert">${esc(communityState.postError)}</p>`:''}<form id="postForm"><div class="form-grid"><div class="field"><label for="postCategory">Category</label><select id="postCategory" name="category">${categories.map(category=>`<option ${draft.category===category?'selected':''}>${category}</option>`).join('')}</select></div><div class="field"><label for="postAs">Posting as</label><input id="postAs" value="${esc(currentUser.communityName)}" disabled></div><div class="field full"><label for="postText">What would you like to share?</label><textarea id="postText" name="text" minlength="5" maxlength="1200" required placeholder="Share a moment, a lesson, a question, or a win..." ${communityState.postPending?'disabled':''}>${esc(draft.text)}</textarea></div></div><div class="form-actions"><button type="button" class="secondary-btn" data-view="home">Cancel</button><button type="submit" class="primary-btn" ${communityState.postPending?'disabled':''}>${communityState.postPending?'Publishing…':'Publish post&nbsp; ↗'}</button></div></form></section><div class="panel page-panel"><div class="panel-heading">A few ideas to get started</div><div class="skill-tags"><span class="tag">A lesson I learned this week</span><span class="tag">Something I’m proud of</span><span class="tag">Advice I wish I’d heard</span><span class="tag">A goal I’m working toward</span></div></div>`}
-			function journeyView(){return `${header('My Journey','A personal growth timeline is planned for a future release.','YOUR STORY, IN PROGRESS')}<section class="journey-banner"><div><div class="eyebrow">EXAMPLE CHAPTER · FINDING MY FOOTING</div><h2>Growth isn’t always a straight line.</h2><p>Keep showing up at your own pace.</p></div><div class="journey-progress" aria-label="Example progress">68%</div></section><div class="section-title">Example milestones</div><div class="timeline"><div class="journey-card"><span class="timeline-mark">✦</span><div><h3>Joined the campus sustainability lab</h3><p>Started supporting community-led urban tree mapping and learned how to turn research into local action.</p><div class="journey-date">APRIL 2025 · EXPERIENCE</div></div></div><div class="journey-card"><span class="timeline-mark">↗</span><div><h3>Research assistant · Green Futures Project</h3><p>Collaborating with a team studying equitable access to green spaces in the Pacific Northwest.</p><div class="journey-date">JANUARY 2025 · WORK EXPERIENCE</div></div></div><div class="journey-card"><span class="timeline-mark">✓</span><div><h3>Presented first research poster</h3><p>Overcame the nerves and shared a semester of work at the undergraduate research showcase.</p><div class="journey-date">NOVEMBER 2024 · ACHIEVEMENT</div></div></div><div class="journey-card"><span class="timeline-mark">♡</span><div><h3>Found my way back after a tough quarter</h3><p>Asked for help, made a realistic plan, and learned that a setback is not the same as stopping.</p><div class="journey-date">JUNE 2024 · CHALLENGE OVERCOME</div></div></div></div><div class="section-title">Skills I’m growing</div><section class="panel page-panel">${currentUser.skills.length?`<div class="skill-tags">${currentUser.skills.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:'<p class="page-sub">Skill tracking is planned and not available yet.</p>'}</section><div class="section-title">Looking ahead</div><section class="panel page-panel journey-outlook">Goal tracking is planned and not available yet.</section>`}
+			function journeyView(){return `${header('My Journey','A personal growth timeline is planned for a future release.','YOUR STORY, IN PROGRESS')}<section class="journey-banner"><div><div class="eyebrow">EXAMPLE CHAPTER · FINDING MY FOOTING</div><h2>Growth isn’t always a straight line.</h2><p>Keep showing up at your own pace.</p></div><div class="journey-progress" aria-label="Example progress">68%</div></section><p class="community-message">The milestones below are demonstrations, not your personal records. Your private career goals are managed on the Career page and are not connected to this sample timeline.</p><div class="section-title">Example milestones · demonstration only</div><div class="timeline"><div class="journey-card"><span class="timeline-mark">✦</span><div><h3>Joined the campus sustainability lab</h3><p>Started supporting community-led urban tree mapping and learned how to turn research into local action.</p><div class="journey-date">APRIL 2025 · EXPERIENCE</div></div></div><div class="journey-card"><span class="timeline-mark">↗</span><div><h3>Research assistant · Green Futures Project</h3><p>Collaborating with a team studying equitable access to green spaces in the Pacific Northwest.</p><div class="journey-date">JANUARY 2025 · WORK EXPERIENCE</div></div></div><div class="journey-card"><span class="timeline-mark">✓</span><div><h3>Presented first research poster</h3><p>Overcame the nerves and shared a semester of work at the undergraduate research showcase.</p><div class="journey-date">NOVEMBER 2024 · ACHIEVEMENT</div></div></div><div class="journey-card"><span class="timeline-mark">♡</span><div><h3>Found my way back after a tough quarter</h3><p>Asked for help, made a realistic plan, and learned that a setback is not the same as stopping.</p><div class="journey-date">JUNE 2024 · CHALLENGE OVERCOME</div></div></div></div><div class="section-title">Skills I’m growing</div><section class="panel page-panel">${currentUser.skills.length?`<div class="skill-tags">${currentUser.skills.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div>`:'<p class="page-sub">Skill tracking is planned and not available yet.</p>'}</section><div class="section-title">Looking ahead</div><section class="panel page-panel journey-outlook">Career goals are private and available on the Career page. Connecting goals to this demonstration timeline is not implemented.</section>`}
 			function careerView(){return `${header('Career, your way','Real stories and practical support for wherever you are in your career journey.','GROW WITH PURPOSE')}<section class="career-feature"><div class="eyebrow career-eyebrow">CAREER CORNER</div><h2>Progress over perfect.</h2><p>Explore honest advice from students navigating internships, first jobs, interviews, and everything in between.</p><button data-view="explore">Meet your community&nbsp; →</button></section><div class="section-title">Shared career posts</div>${sharedCommunityFeed('Career')}<div class="section-title">Career notes worth keeping</div><article class="career-card"><div class="career-label">INTERVIEW PREP · 4 MIN READ</div><h3>Make the most of an informational conversation</h3><p>Come curious, do a little homework, and ask what the person wishes they’d known at your stage. A good conversation is about learning—not asking someone to hand you a job.</p><div class="career-meta"><span>Networking</span><span>Student guide</span></div></article><article class="career-card"><div class="career-label">APPLICATIONS · COMMUNITY TIP</div><h3>Build a small, sustainable application routine</h3><p>Set aside focused time, tailor a few strong applications, and keep a simple tracker. Protect time for your classes and rest, too. There’s no single correct pace.</p><div class="career-meta"><span>Internships</span><span>Wellbeing</span></div></article><div class="section-title">Sample career stories · local demo</div>${posts.filter(p=>p.category==='Career').map(postCard).join('')}<div class="page-sub career-disclaimer">Community experiences and guidance—not live job listings. Sample stories, likes, and follows are browser-local demos.</div>`}
 			function personCard(p){return `<article class="person-card"><span class="avatar">${esc(p.initials)}</span><h3>${esc(p.name)}</h3><p>${esc(p.major)} · ${esc(p.university)}</p><button class="follow-btn" data-action="follow" data-name="${esc(p.name)}">${load('following',[]).includes(p.name)?'Following':'＋ Connect'}</button></article>`}
 			function exploreView(){const topics=[['#FirstGenStories','2.4k stories'],['#InternshipSeason','1.8k stories'],['#CampusLife','1.2k stories'],['#StudyWins','876 stories']];let discover=people.filter(p=>!searchTerm||[p.name,p.major,p.university].join(' ').toLowerCase().includes(searchTerm.toLowerCase()));return `${header('Find your people','Discover perspectives, paths, and communities from across campus.','EXPLORE')}<div class="section-title section-title-compact">Trending conversations · demo counts</div><section class="panel">${topics.map((t,i)=>`<div class="trend"><span class="trend-num">0${i+1}</span><div><strong>${t[0]}</strong><span>${t[1]} · sample trend</span></div></div>`).join('')}</section><div class="section-title">Students to know · sample profiles</div><div class="person-grid">${discover.length?discover.map(personCard).join(''):'<div class="empty-state search-empty">No students match your search.</div>'}</div><div class="section-title">Shared community posts</div>${sharedCommunityFeed()}<div class="section-title">Sample stories · browser-local demo</div>${filteredPosts().slice(0,3).map(postCard).join('')}`}
@@ -585,24 +773,69 @@
 				const skills=info.skills||[];
 				return `${header(own?'Your profile':`${esc(info.name)}’s profile`,own?'A snapshot of who you are and what you’re working toward.':'Every journey has something worth sharing.','STUDENT PROFILE')}<section class="panel profile-card"><div class="profile-cover"></div><div class="profile-info"><div class="profile-topline"><span class="avatar large">${esc(info.initials||'NC')}</span>${own?'<button class="secondary-btn" data-action="edit-profile">Edit profile</button>':`<button class="follow-btn" data-action="follow" data-name="${esc(info.name)}">${load('following',[]).includes(info.name)?'Following':'＋ Connect'}</button>`}</div><h2>${esc(info.name)}</h2><div class="location">${esc(info.major)} · ${esc(info.university)}</div><p class="bio">${esc(info.bio||'A student on their own path, learning and growing one step at a time.')}</p><div class="interest-tags">${(info.interests||[]).map(interest=>`<span class="tag">${esc(interest)}</span>`).join('')}</div><div class="stats"><div><strong>${userSharedPosts.length}</strong><span>Shared posts loaded</span></div><div><strong>${userPosts.length}</strong><span>Local demo posts</span></div></div></div></section>${own?'<div class="section-title">Your shared community posts</div>':''}${own?userSharedPosts.map(sharedPostCard).join(''):''}<div class="section-title">${own?'Skills I’m building':'Sample posts · local demo'}</div>${own?`<section class="panel page-panel">${skills.length?`<div class="skill-tags">${skills.map(skill=>`<span class="tag">${esc(skill)}</span>`).join('')}</div>`:'<p class="page-sub">Skill tracking is planned and not available yet.</p>'}</section>`:''}${userPosts.length?userPosts.map(postCard).join(''):`<div class="empty-state"><div class="empty-icon">✳</div><h3>${own?'No local demo posts':'No sample posts to show'}</h3><p>${own?'Shared community posts are stored separately and shown above when loaded.':'Community member profiles are sample-only in this prototype.'}</p>${own?'<button class="primary-btn" data-view="create">Write a shared post</button>':''}</div>`}`;
 			}
+			function dashboardMetric(label,value,detail=''){
+				return `<div class="career-dashboard-metric"><span>${esc(label)}</span><strong>${esc(value)}</strong>${detail?`<small>${esc(detail)}</small>`:''}</div>`;
+			}
+			function careerDashboardView(){
+				const applicationSummary=careerTracker.loaded
+					?getCareerDashboardSummary(careerTracker.records,[]).applications
+					:null;
+				const goalSummary=careerGoalsState.loaded
+					?getCareerDashboardSummary([],careerGoalsState.records).goals
+					:null;
+				const applicationMetrics=applicationSummary
+					?[
+						dashboardMetric('Total applications',applicationSummary.total),
+						...applicationStatuses.map(([status,label])=>dashboardMetric(label,applicationSummary.byStatus[status])),
+					].join('')
+					:`<p class="career-dashboard-message ${careerTracker.error?'tracker-error':''}" ${careerTracker.error?'role="alert"':'role="status"'}>${careerTracker.loading?'Loading application summary…':careerTracker.error?'Application summary unavailable. Use the tracker retry control to try again.':'Application summary unavailable.'}</p>`;
+				const goalMetrics=goalSummary
+					?[
+						dashboardMetric('Total goals',goalSummary.total),
+						dashboardMetric('Completed',goalSummary.completed),
+						dashboardMetric('Incomplete',goalSummary.incomplete),
+						dashboardMetric('Completion',`${goalSummary.completionPercentage}%`),
+					].join('')
+					:`<p class="career-dashboard-message ${careerGoalsState.error?'tracker-error':''}" ${careerGoalsState.error?'role="alert"':'role="status"'}>${careerGoalsState.loading?'Loading goal summary…':careerGoalsState.error?'Goal summary unavailable. Use the goals retry control to try again.':'Goal summary unavailable.'}</p>`;
+				return `<section class="career-dashboard panel page-panel" aria-labelledby="careerDashboardHeading"><div class="career-dashboard-heading"><div><div class="eyebrow">YOUR PROGRESS</div><h2 id="careerDashboardHeading">Career Dashboard</h2><p class="page-sub">A private overview of your applications and goals.</p></div></div><h3 class="career-dashboard-subheading">Applications</h3><div class="career-dashboard-grid">${applicationMetrics}</div><h3 class="career-dashboard-subheading">Career goals</h3><div class="career-dashboard-grid career-goal-summary-grid">${goalMetrics}</div></section>`;
+			}
+			function careerGoalsView(){
+				const draft=careerGoalsState.draft||{title:'',description:'',targetDate:''};
+				const statusOptions=careerGoalStatuses.map(status=>`<option value="${esc(status)}">${esc(status)}</option>`).join('');
+				const goals=careerGoalsState.records;
+				const content=careerGoalsState.loading&&!careerGoalsState.loaded
+					?'<p class="tracker-loading" role="status">Loading your private career goals…</p>'
+					:!careerGoalsState.loaded
+					?''
+					:goals.length
+					?`<div class="career-goal-list">${goals.map(goal=>`<article class="career-goal-card"><div class="career-goal-copy"><h3>${esc(goal.title)}</h3><p>${esc(goal.description)}</p><span class="career-goal-date">${goal.targetDate?`Target date: ${esc(goal.targetDate)}`:'No target date'}</span></div><div class="career-goal-controls"><label for="careerGoalStatus-${esc(goal.id)}">Status</label><select id="careerGoalStatus-${esc(goal.id)}" data-career-goal-status data-goal-id="${esc(goal.id)}" ${careerGoalsState.pending?'disabled':''}>${statusOptions.replace(`value="${esc(goal.status)}"`,`value="${esc(goal.status)}" selected`)}</select><button class="secondary-btn application-delete" type="button" data-career-goal-action="delete" data-goal-id="${esc(goal.id)}" ${careerGoalsState.pending?'disabled':''}>Delete</button></div></article>`).join('')}</div>`
+					:'<div class="empty-state tracker-empty"><div class="empty-icon">↗</div><h3>No career goals yet</h3><p>Add a private goal to define a next step that matters to you.</p></div>';
+				return `<section class="career-goals panel page-panel" aria-labelledby="careerGoalsHeading"><div class="career-goals-intro"><div class="eyebrow">PRIVATE TO YOU</div><h2 id="careerGoalsHeading">Career Goals</h2><p class="page-sub">Set a direction, track your progress, and adjust as you grow. Goals are never shared with the community.</p></div>${careerGoalsState.notice?`<p class="tracker-message tracker-success" role="status">${esc(careerGoalsState.notice)}</p>`:''}${careerGoalsState.error?`<p class="tracker-message tracker-error" role="alert">${esc(careerGoalsState.error)} <button class="secondary-btn" type="button" data-career-goal-action="retry" ${careerGoalsState.loading?'disabled':''}>Try again</button></p>`:''}<h3 class="tracker-form-heading">Add a career goal</h3><form id="careerGoalForm"><div class="form-grid"><div class="field"><label for="careerGoalTitle">Goal title</label><input id="careerGoalTitle" name="title" required maxlength="120" value="${esc(draft.title)}" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}></div><div class="field"><label for="careerGoalDate">Optional target date</label><input id="careerGoalDate" name="targetDate" type="date" value="${esc(draft.targetDate||'')}" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}></div><div class="field full"><label for="careerGoalDescription">Description</label><textarea id="careerGoalDescription" name="description" required maxlength="2000" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}>${esc(draft.description)}</textarea></div></div><div class="form-actions"><button class="primary-btn" type="submit" ${careerGoalsState.pending||careerGoalsState.loading?'disabled':''}>${careerGoalsState.pending?'Saving…':'Add goal'}</button></div></form><div class="career-goals-list-heading"><h3>Your goals</h3>${careerGoalsState.loading&&careerGoalsState.loaded?'<span class="tracker-loading" role="status">Refreshing…</span>':''}</div>${content}</section>`;
+			}
 			function rightbar(){return `<section class="panel welcome-card"><div class="hello">A NOTE FOR YOU</div><h3>Small steps are still steps.</h3><p>Your story is unfolding at its own pace.</p><button data-view="journey">See your journey&nbsp; →</button></section><section class="panel"><h3 class="panel-heading">People you may know</h3>${people.slice(0,3).map(p=>`<div class="person-row"><span class="avatar small">${esc(p.initials)}</span><div class="person-info"><strong>${esc(p.name)}</strong><span>${esc(p.major)}</span></div><button class="follow-btn ${load('following',[]).includes(p.name)?'following':''}" data-action="follow" data-name="${esc(p.name)}">${load('following',[]).includes(p.name)?'✓':'+'}</button></div>`).join('')}<button class="panel-link" data-view="explore">Discover more students →</button></section><section class="panel"><h3 class="panel-heading">Trending with students</h3><div class="trend"><span class="trend-num">01</span><div><strong>#FirstGenStories</strong><span>2.4k students sharing</span></div></div><div class="trend"><span class="trend-num">02</span><div><strong>#InternshipSeason</strong><span>1.8k students sharing</span></div></div><button class="panel-link" data-view="explore">Explore conversations →</button></section><div class="footer-meta">About · Community guidelines · Privacy<br>© 2025 NextChapter</div>`}
 			function render(){
 				buildNav();
 				const main=document.getElementById('mainContent');
 				main.innerHTML=({home:feedView,create:createView,journey:journeyView,career:careerView,explore:exploreView,saved:savedView,profile:()=>profileView()})[activeView]();
 				if(activeView==='career'){
-					main.querySelector('.career-feature')?.insertAdjacentHTML('afterend',careerTrackerView());
+					main.querySelector('.career-feature')?.insertAdjacentHTML(
+						'afterend',
+						careerDashboardView()+careerGoalsView()+careerTrackerView(),
+					);
 					if(careerTracker.error){
-						main.querySelector('.tracker-empty')?.remove();
+						main.querySelector('.career-tracker .tracker-empty')?.remove();
 						const retry=document.createElement('button');
 						retry.className='secondary-btn tracker-retry';
 						retry.type='button';
 						retry.dataset.careerAction='retry';
 						retry.textContent='Try again';
-						main.querySelector('.tracker-error')?.insertAdjacentElement('afterend',retry);
+						main.querySelector('.career-tracker .tracker-error')?.insertAdjacentElement('afterend',retry);
 					}
 					if(careerTracker.loading||careerTracker.pending){
 						main.querySelectorAll('[data-career-action="edit"],[data-career-action="delete"]').forEach(button=>{button.disabled=true});
+					}
+					if(careerGoalsState.loading||careerGoalsState.pending){
+						main.querySelectorAll('[data-career-goal-action="delete"],[data-career-goal-status]').forEach(control=>{control.disabled=true});
 					}
 				}
 				document.getElementById('rightbar').innerHTML=rightbar();
@@ -623,8 +856,8 @@
 				const previewNotes={
 					home:'Shared posts below are stored in Firestore. Sample posts and their likes, comments, and saves are browser-local demos and are not migrated.',
 					create:'New posts and comments are shared through the authenticated community API; private career records remain separate.',
-					journey:'Example milestones only. Personal timeline entries and privacy controls are planned, not saved yet.',
-					career:'Shared career posts are loaded from the community API. The tracker stores private application records separately; local sample interactions do not sync.',
+					journey:'The timeline below contains demonstration milestones only. Your private career goals are managed separately on the Career page and are not published here.',
+					career:'Applications and goals are private records loaded through authenticated APIs. Goals are never published to the community; local sample interactions do not sync.',
 					explore:'Shared posts are real community records. Student profiles, trend counts, and follows remain sample or browser-local demonstrations.',
 					saved:'Saved posts and likes are browser-local prototype interactions; saving does not affect shared Firestore posts.',
 				};
@@ -639,13 +872,19 @@
 				main.focus({preventScroll:true});
 			}
 			function go(view){
-				if(activeView==='career'&&view!=='career')resetCareerTracker();
+				if(activeView==='career'&&view!=='career'){
+					resetCareerTracker();
+					resetCareerGoals();
+				}
 				careerPageGeneration++;
 				activeView=view;
 				commentsOpen={};
 				render();
 				window.scrollTo({top:0,behavior:'smooth'});
-				if(view==='career')void loadCareerApplications(careerPageGeneration);
+				if(view==='career'){
+					void loadCareerApplications(careerPageGeneration);
+					void loadCareerGoals(careerPageGeneration);
+				}
 			}
 			document.addEventListener('click',event=>{
 				const action=event.target.closest('[data-community-action]');
@@ -699,21 +938,45 @@
 					void deleteCareerApplication(action.dataset.recordId);
 				}
 			});
+			document.addEventListener('click',event=>{
+				const action=event.target.closest('[data-career-goal-action]');
+				if(!action)return;
+				event.preventDefault();
+				if(action.dataset.careerGoalAction==='retry'){
+					void loadCareerGoals(careerPageGeneration);
+				}else if(action.dataset.careerGoalAction==='delete'){
+					void deleteCareerGoal(action.dataset.goalId);
+				}
+			});
 			document.addEventListener('input',event=>{
 				const form=event.target.closest('[data-career-form]');
 				if(form)careerTracker.draft=readCareerForm(form);
+				const goalForm=event.target.closest('#careerGoalForm');
+				if(goalForm)careerGoalsState.draft=readCareerGoalForm(goalForm);
 				if(event.target.form?.id==='postForm'&&event.target.name==='text')communityState.postDraft.text=event.target.value;
 			});
 			document.addEventListener('change',event=>{
 				const form=event.target.closest('[data-career-form]');
 				if(form)careerTracker.draft=readCareerForm(form);
+				const goalForm=event.target.closest('#careerGoalForm');
+				if(goalForm)careerGoalsState.draft=readCareerGoalForm(goalForm);
 				if(event.target.form?.id==='postForm'&&event.target.name==='category')communityState.postDraft.category=event.target.value;
+				if(event.target.matches('[data-career-goal-status]')){
+					void updateCareerGoalStatus(event.target.dataset.goalId,event.target.value);
+				}
 			});
 			document.addEventListener('submit',event=>{
 				const form=event.target.closest('[data-career-form]');
-				if(!form)return;
-				event.preventDefault();
-				void submitCareerApplication(form);
+				if(form){
+					event.preventDefault();
+					void submitCareerApplication(form);
+					return;
+				}
+				const goalForm=event.target.closest('#careerGoalForm');
+				if(goalForm){
+					event.preventDefault();
+					void submitCareerGoal(goalForm);
+				}
 			});
 			document.addEventListener('change',e=>{
 				if(e.target.id==='categoryFilter'){activeCategory=e.target.value;render()}
@@ -733,6 +996,7 @@
 			document.getElementById('notificationsBtn').addEventListener('click',()=>showToast('You’re all caught up!'));document.getElementById('messagesBtn').addEventListener('click',()=>showToast('No new messages right now.'));
 			function clearAccountContent(){
 				resetCareerTracker();
+				resetCareerGoals();
 				careerPageGeneration++;
 				communityGeneration++;
 				communityState=createCommunityState();
@@ -764,6 +1028,7 @@
 				if(authenticatedUid!==user.uid)clearAccountContent();
 				else if(activeView==='career'){
 					resetCareerTracker();
+					resetCareerGoals();
 					careerPageGeneration++;
 				}
 				authenticatedUid=user.uid;

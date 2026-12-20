@@ -5,6 +5,7 @@ const express = require('express');
 const path = require('path');
 const { createAuthMiddleware } = require('./auth-middleware');
 const { getFirebaseFirestore } = require('./firebase-admin');
+const { createCareerGoalRouter } = require('./career-goals');
 const { createCommunityRouter } = require('./community-posts');
 const { createJobApplicationRouter } = require('./job-applications');
 
@@ -39,6 +40,11 @@ function createApp({
 	});
 
 	app.use('/api/job-applications', createJobApplicationRouter({
+		authenticate: requireFirebaseUser,
+		getFirestore,
+	}));
+
+	app.use('/api/career-goals', createCareerGoalRouter({
 		authenticate: requireFirebaseUser,
 		getFirestore,
 	}));
