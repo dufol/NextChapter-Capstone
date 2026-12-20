@@ -7,7 +7,7 @@
 			document.getElementById('authScreen').innerHTML='<section class="auth-card" role="alert"><h1 class="auth-heading">Sign-in is temporarily unavailable.</h1><p class="auth-copy">Check your connection and reload the page to try again.</p></section>';
 			return;
 		}
-		const {listenForAuthState,logoutAccount,mountAuthScreen,showAuthError,showLoginScreen}=authModule;
+		const {authenticatedApiRequest,listenForAuthState,logoutAccount,mountAuthScreen,showAuthError,showLoginScreen}=authModule;
 			let currentUser=null;
 			const starterPosts=[
 				{id:'p1',name:'Maya Chen',initials:'MC',university:'UCLA',major:'Computer Science',category:'Career',time:'2 hours ago',text:'I got the internship! After 37 applications, a lot of learning, and one very kind professor who looked over my resume, I’ll be joining a small accessibility team this summer. If you’re still applying: keep going, and ask for feedback whenever you can. The rejection emails don’t get to tell your whole story.',likes:28,comments:[{name:'NextChapter member',text:'Huge congratulations, Maya! What an exciting opportunity.'},{name:'Amir Patel',text:'Needed this reminder today. Congrats!'}],liked:false,saved:false},
@@ -23,13 +23,187 @@
 			const storageKey=(key)=>`nextchapter-${currentUser.uid}-${key}`;
 			const load=(key,fallback)=>{if(!currentUser?.uid)return fallback;try{const v=JSON.parse(localStorage.getItem(storageKey(key)));return v===null?fallback:v}catch{return fallback}};
 			let posts=[],authenticatedUid=null,activeView='home',activeCategory='All posts',searchTerm='',commentsOpen={},toastTimer;
+			const applicationStatuses=[['saved','Saved'],['applied','Applied'],['interviewing','Interviewing'],['offer','Offer'],['rejected','Rejected'],['withdrawn','Withdrawn']];
+			let careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null};
+			let careerPageGeneration=0,careerRequestGeneration=0;
 			const save=(key='posts',value=posts)=>localStorage.setItem(storageKey(key),JSON.stringify(value));
 			const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 			const icon=(name)=>({heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 4.1-8.8 10-8.8 10s-8.8-5.9-8.8-10a4.7 4.7 0 0 1 8.8-2.1 4.7 4.7 0 0 1 8.8 2.1Z"/></svg>',comment:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3.5A7.5 7.5 0 1 1 20 11.5Z"/></svg>',bookmark:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z"/></svg>'}[name]||'');
 			function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2300)}
+			function safeApplicationUrl(value){
+				if(typeof value!=='string'||!value)return null;
+				try{
+					const url=new URL(value);
+					return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;
+				}catch{return null}
+			}
+			function applicationStatusLabel(status){return applicationStatuses.find(([value])=>value===status)?.[1]||'Saved'}
+			function careerApplicationCard(record){
+				const jobUrl=safeApplicationUrl(record.jobUrl);
+				return `<article class="career-card application-card"><div class="application-card-heading"><div><div class="career-label">APPLICATION</div><h3>${esc(record.company)}</h3><p>${esc(record.position)}</p></div><span class="application-status status-${esc(record.status)}">${esc(applicationStatusLabel(record.status))}</span></div><dl class="application-details"><div><dt>Deadline</dt><dd>${record.deadline?esc(record.deadline):'No deadline set'}</dd></div>${record.location?`<div><dt>Location</dt><dd>${esc(record.location)}</dd></div>`:''}${record.appliedAt?`<div><dt>Applied</dt><dd>${esc(record.appliedAt)}</dd></div>`:''}</dl>${record.notes?`<p class="application-notes">${esc(record.notes)}</p>`:''}${jobUrl?`<a class="application-link" href="${esc(jobUrl)}" target="_blank" rel="noopener noreferrer">View job posting ↗</a>`:''}<div class="application-actions"><button class="secondary-btn" type="button" data-career-action="edit" data-record-id="${esc(record.id)}" ${careerTracker.pending?'disabled':''}>Edit</button><button class="secondary-btn application-delete" type="button" data-career-action="delete" data-record-id="${esc(record.id)}" ${careerTracker.pending?'disabled':''}>Delete</button></div></article>`;
+			}
+			function careerTrackerView(){
+				const records=careerTracker.records;
+				const editing=careerTracker.editingId?records.find(record=>record.id===careerTracker.editingId):null;
+				const defaults=editing||{company:'',position:'',status:'saved',deadline:'',location:'',jobUrl:'',notes:'',appliedAt:''};
+				const draft=careerTracker.draft||defaults;
+				const statusOptions=applicationStatuses.map(([value,label])=>`<option value="${value}" ${draft.status===value?'selected':''}>${label}</option>`).join('');
+				return `<section class="career-tracker panel page-panel" aria-labelledby="careerTrackerHeading"><div class="career-tracker-intro"><div><div class="eyebrow">YOUR PRIVATE TRACKER</div><h2 id="careerTrackerHeading">Job &amp; internship applications</h2><p class="page-sub">Keep your opportunities organized. Only you can access these records.</p></div></div><div class="tracker-summary" aria-label="Application summary"><div class="tracker-stat"><strong>${records.length}</strong><span>Total applications</span></div><div class="tracker-stat"><strong>${records.filter(record=>record.status==='interviewing').length}</strong><span>Interviewing</span></div><div class="tracker-stat"><strong>${records.filter(record=>record.status==='offer').length}</strong><span>Offers</span></div></div>${careerTracker.notice?`<p class="tracker-message tracker-success" role="status">${esc(careerTracker.notice)}</p>`:''}${careerTracker.error?`<p class="tracker-message tracker-error" role="alert">${esc(careerTracker.error)}</p>`:''}<h3 class="tracker-form-heading">${careerTracker.editingId?'Edit application':'Add an application'}</h3><form id="careerApplicationForm" data-career-form><div class="form-grid"><div class="field"><label for="careerCompany">Company name</label><input id="careerCompany" name="company" required maxlength="120" value="${esc(draft.company)}"></div><div class="field"><label for="careerPosition">Position</label><input id="careerPosition" name="position" required maxlength="120" value="${esc(draft.position)}"></div><div class="field"><label for="careerDeadline">Application deadline</label><input id="careerDeadline" name="deadline" type="date" value="${esc(draft.deadline||'')}"></div><div class="field"><label for="careerStatus">Status</label><select id="careerStatus" name="status">${statusOptions}</select></div><div class="field"><label for="careerLocation">Location (optional)</label><input id="careerLocation" name="location" maxlength="120" value="${esc(draft.location)}"></div><div class="field"><label for="careerJobUrl">Job URL (optional)</label><input id="careerJobUrl" name="jobUrl" type="url" maxlength="2048" value="${esc(draft.jobUrl)}"></div><div class="field"><label for="careerAppliedAt">Application date (optional)</label><input id="careerAppliedAt" name="appliedAt" type="date" value="${esc(draft.appliedAt||'')}"></div><div class="field full"><label for="careerNotes">Notes (optional)</label><textarea id="careerNotes" name="notes" maxlength="4000">${esc(draft.notes)}</textarea></div></div><div class="form-actions"><button class="primary-btn" type="submit" ${careerTracker.pending||careerTracker.loading?'disabled':''}>${careerTracker.pending?'Saving…':careerTracker.editingId?'Save changes':'Add application'}</button>${careerTracker.editingId?'<button class="secondary-btn" type="button" data-career-action="cancel-edit" '+(careerTracker.pending?'disabled':'')+'>Cancel</button>':''}</div></form><div class="tracker-list-heading"><h3>My applications</h3>${careerTracker.loading?'<span class="tracker-loading" role="status">Loading…</span>':''}</div>${!careerTracker.records.length&&!careerTracker.loading?'<div class="empty-state tracker-empty"><div class="empty-icon">↗</div><h3>No applications yet</h3><p>Add an opportunity above to start your private tracker.</p></div>':''}<div class="tracker-records">${records.map(careerApplicationCard).join('')}</div></section>`;
+			}
 			function categoryClass(cat){return ({'Career':'career','Academic':'academic','Achievement':'achievement','Advice':'advice','College Life':'life'})[cat]||''}
+			function resetCareerTracker(){
+				careerRequestGeneration++;
+				careerTracker={records:[],loading:false,pending:false,error:'',notice:'',editingId:null,draft:null};
+			}
+			function isCurrentCareerRequest(uid,pageGeneration){
+				return currentUser?.uid===uid&&authenticatedUid===uid&&activeView==='career'&&careerPageGeneration===pageGeneration;
+			}
+			function careerApiError(status,action){
+				if(status===400)return 'Please check the application details and try again.';
+				if(status===401)return 'Your session may have expired. Sign in again to manage applications.';
+				if(status===403)return 'This account cannot access these career records.';
+				if(status===404)return 'This application is no longer available. Your list has been updated.';
+				if(status===503)return 'Career records are temporarily unavailable. Try again shortly.';
+				return `We could not ${action} your applications. Please try again.`;
+			}
+			function readCareerForm(form){
+				const values=new FormData(form);
+				const text=name=>String(values.get(name)||'').trim();
+				return {
+					company:text('company'),
+					position:text('position'),
+					status:text('status'),
+					deadline:text('deadline')||null,
+					location:text('location'),
+					jobUrl:text('jobUrl'),
+					notes:text('notes'),
+					appliedAt:text('appliedAt')||null,
+				};
+			}
+			// AI-assisted integration: ignore responses that outlive their account or Career-page visit.
+			async function loadCareerApplications(pageGeneration){
+				const uid=currentUser?.uid;
+				if(!uid||!isCurrentCareerRequest(uid,pageGeneration))return;
+				const requestGeneration=++careerRequestGeneration;
+				const isCurrent=()=>requestGeneration===careerRequestGeneration&&isCurrentCareerRequest(uid,pageGeneration);
+				careerTracker.loading=true;
+				careerTracker.error='';
+				careerTracker.notice='';
+				render();
+				try{
+					const response=await authenticatedApiRequest('/api/job-applications');
+					if(!isCurrent())return;
+					if(response.status!==200){
+						careerTracker.error=careerApiError(response.status,'load');
+						return;
+					}
+					const payload=await response.json();
+					if(!isCurrent())return;
+					if(!Array.isArray(payload?.records))throw new Error('Invalid application list response.');
+					careerTracker.records=payload.records;
+				}catch{
+					if(isCurrent())careerTracker.error='Could not load your applications. Check your connection and try again.';
+				}finally{
+					if(isCurrent()){
+						careerTracker.loading=false;
+						render();
+					}
+				}
+			}
+			async function submitCareerApplication(form){
+				if(careerTracker.pending||careerTracker.loading||!currentUser?.uid)return;
+				const fields=readCareerForm(form);
+				const editingId=careerTracker.editingId;
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				careerTracker.draft=fields;
+				careerTracker.pending=true;
+				careerTracker.error='';
+				careerTracker.notice='';
+				careerRequestGeneration++;
+				render();
+				const isCurrent=()=>isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(
+						editingId?`/api/job-applications/${encodeURIComponent(editingId)}`:'/api/job-applications',
+						{
+							method:editingId?'PATCH':'POST',
+							headers:{'Content-Type':'application/json'},
+							body:JSON.stringify(fields),
+						},
+					);
+					if(!isCurrent())return;
+					if(editingId&&response.status===204){
+						careerTracker.records=careerTracker.records.map(record=>record.id===editingId?{...record,...fields}:record);
+						careerTracker.editingId=null;
+						careerTracker.draft=null;
+						careerTracker.notice='Application updated.';
+					}else if(!editingId&&response.status===201){
+						const payload=await response.json();
+						if(!isCurrent())return;
+						if(typeof payload?.record?.id!=='string')throw new Error('Invalid application create response.');
+						careerTracker.records=[payload.record,...careerTracker.records];
+						careerTracker.draft=null;
+						careerTracker.notice='Application added.';
+					}else{
+						if(response.status===404&&editingId){
+							careerTracker.records=careerTracker.records.filter(record=>record.id!==editingId);
+							careerTracker.editingId=null;
+							careerTracker.draft=null;
+						}
+						careerTracker.error=careerApiError(response.status,editingId?'update':'save');
+					}
+				}catch{
+					if(isCurrent())careerTracker.error='We could not confirm the save. Refresh your applications before trying again.';
+				}finally{
+					if(isCurrent()){
+						careerTracker.pending=false;
+						render();
+					}
+				}
+			}
+			async function deleteCareerApplication(recordId){
+				if(careerTracker.pending||careerTracker.loading||!currentUser?.uid)return;
+				if(!window.confirm('Delete this application? This cannot be undone.'))return;
+				const uid=currentUser.uid;
+				const pageGeneration=careerPageGeneration;
+				careerTracker.pending=true;
+				careerTracker.error='';
+				careerTracker.notice='';
+				careerRequestGeneration++;
+				render();
+				const isCurrent=()=>isCurrentCareerRequest(uid,pageGeneration);
+				try{
+					const response=await authenticatedApiRequest(`/api/job-applications/${encodeURIComponent(recordId)}`,{method:'DELETE'});
+					if(!isCurrent())return;
+					if(response.status===204){
+						careerTracker.records=careerTracker.records.filter(record=>record.id!==recordId);
+						if(careerTracker.editingId===recordId){
+							careerTracker.editingId=null;
+							careerTracker.draft=null;
+						}
+						careerTracker.notice='Application deleted.';
+					}else{
+						if(response.status===404){
+							careerTracker.records=careerTracker.records.filter(record=>record.id!==recordId);
+							if(careerTracker.editingId===recordId){
+								careerTracker.editingId=null;
+								careerTracker.draft=null;
+							}
+						}
+						careerTracker.error=careerApiError(response.status,'delete');
+					}
+				}catch{
+					if(isCurrent())careerTracker.error='We could not confirm deletion. Refresh your applications before trying again.';
+				}finally{
+					if(isCurrent()){
+						careerTracker.pending=false;
+						render();
+					}
+				}
+			}
 			function navMarkup(mobile=false){return navItems.map(([id,sym,label])=>`<button class="nav-item ${activeView===id?'active':''} ${id==='create'?'create-nav':''}" data-view="${id}"><span aria-hidden="true">${sym}</span>${mobile?'':label}</button>`).join('')}
-			function buildNav(){document.getElementById('sideNav').innerHTML=navMarkup();document.getElementById('mobileNav').innerHTML=navItems.filter(x=>['home','explore','create','journey','profile'].includes(x[0])).map(([id,sym,label])=>`<button class="${activeView===id?'active':''}" data-view="${id}"><span class="mobile-nav-icon">${sym}</span>${label==='Create Post'?'Create':label==='My Journey'?'Journey':label}</button>`).join('')}
+			function buildNav(){document.getElementById('sideNav').innerHTML=navMarkup();document.getElementById('mobileNav').innerHTML=navItems.filter(x=>['home','explore','create','journey','career','profile'].includes(x[0])).map(([id,sym,label])=>`<button class="${activeView===id?'active':''}" data-view="${id}"><span class="mobile-nav-icon">${sym}</span>${label==='Create Post'?'Create':label==='My Journey'?'Journey':label}</button>`).join('')}
 			function header(title,sub,eyebrow='YOUR COMMUNITY'){return `<div class="page-head"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><div class="page-sub">${sub}</div></div>${activeView==='home'?'<span class="date-chip">✳ &nbsp; A good day to grow</span>':''}</div>`}
 			function composer(){return `<section class="composer"><div class="compose-row"><span class="avatar">${esc(currentUser.initials)}</span><button class="fake-input" data-view="create">What’s your next chapter looking like?</button></div><div class="compose-bottom"><button class="compose-action" data-view="create"><i class="dot"></i>Share a moment</button><button class="compose-action" data-view="create"><i class="dot"></i>Celebrate a win</button><button class="compose-action" data-view="create"><i class="dot"></i>Ask for advice</button></div></section>`}
 			function postCard(p){const comments=p.comments||[];return `<article class="post-card" id="post-${esc(p.id)}"><div class="post-top"><span class="avatar">${esc(p.initials||'NC')}</span><div class="author-meta"><div class="author-name" data-person="${esc(p.name)}">${esc(p.name)}</div><div class="author-detail">${esc(p.university||'NextChapter member')} · ${esc(p.major||'Student')}</div></div><span class="post-time">${esc(p.time||'Just now')}</span></div><span class="category-pill cat-${categoryClass(p.category)}">${esc(p.category||'College Life')}</span><p class="post-text">${esc(p.text)}</p>${p.image?`<img class="post-image" src="${esc(p.image)}" alt="Post attachment">`:''}<div class="post-footer"><button class="post-action ${p.liked?'liked':''}" data-action="like" data-id="${esc(p.id)}" aria-label="${p.liked?'Unlike':'Like'} post">${icon('heart')}<span>${Number(p.likes)||0}</span></button><button class="post-action" data-action="comments" data-id="${esc(p.id)}">${icon('comment')}<span>${comments.length} ${comments.length===1?'comment':'comments'}</span></button><button class="post-action push ${p.saved?'saved':''}" data-action="save" data-id="${esc(p.id)}" aria-label="${p.saved?'Unsave':'Save'} post">${icon('bookmark')}<span>${p.saved?'Saved':'Save'}</span></button></div>${commentsOpen[p.id]?`<div class="comments">${comments.map(c=>`<div class="comment"><span class="avatar small">${esc((c.name||'').split(' ').map(x=>x[0]).join('').slice(0,2))}</span><div><strong>${esc(c.name)}</strong>${esc(c.text)}</div></div>`).join('')}<form class="comment-form" data-comment="${esc(p.id)}"><input name="comment" required maxlength="400" placeholder="Add a thoughtful comment..." aria-label="Add a comment"><button type="submit">Send</button></form></div>`:''}</article>`}
@@ -60,6 +234,21 @@
 				buildNav();
 				const main=document.getElementById('mainContent');
 				main.innerHTML=({home:feedView,create:createView,journey:journeyView,career:careerView,explore:exploreView,saved:savedView,profile:()=>profileView()})[activeView]();
+				if(activeView==='career'){
+					main.querySelector('.career-feature')?.insertAdjacentHTML('afterend',careerTrackerView());
+					if(careerTracker.error){
+						main.querySelector('.tracker-empty')?.remove();
+						const retry=document.createElement('button');
+						retry.className='secondary-btn tracker-retry';
+						retry.type='button';
+						retry.dataset.careerAction='retry';
+						retry.textContent='Try again';
+						main.querySelector('.tracker-error')?.insertAdjacentElement('afterend',retry);
+					}
+					if(careerTracker.loading||careerTracker.pending){
+						main.querySelectorAll('[data-career-action="edit"],[data-career-action="delete"]').forEach(button=>{button.disabled=true});
+					}
+				}
 				document.getElementById('rightbar').innerHTML=rightbar();
 				document.getElementById('searchInput').value=searchTerm;
 				document.getElementById('userName').textContent=currentUser.name;
@@ -75,7 +264,7 @@
 					home:'Sample community stories; posts, likes, and follows are temporary browser data for this account, not shared with other students.',
 					create:'Posts created here stay in this browser under your account UID; they are not published to a shared community.',
 					journey:'Example milestones only. Personal timeline entries and privacy controls are planned, not saved yet.',
-					career:'Sample career guidance only. Personalized goals, application tracking, and recommendations are not connected yet.',
+					career:'Career guidance includes sample community content; application records in the tracker are private to your account.',
 					explore:'Sample student profiles and trend counts; real community discovery is not connected yet.',
 					saved:'Saved posts are temporary browser data for this account and do not sync across devices.',
 				};
@@ -89,13 +278,62 @@
 				}
 				main.focus({preventScroll:true});
 			}
-			function go(view){activeView=view;commentsOpen={};render();window.scrollTo({top:0,behavior:'smooth'})}
+			function go(view){
+				if(activeView==='career'&&view!=='career')resetCareerTracker();
+				careerPageGeneration++;
+				activeView=view;
+				commentsOpen={};
+				render();
+				window.scrollTo({top:0,behavior:'smooth'});
+				if(view==='career')void loadCareerApplications(careerPageGeneration);
+			}
 			document.addEventListener('click',e=>{const view=e.target.closest('[data-view]');if(view){e.preventDefault();go(view.dataset.view);return}const person=e.target.closest('[data-person]');if(person){activeView='profile';buildNav();document.getElementById('mainContent').innerHTML=profileView(person.dataset.person);document.getElementById('rightbar').innerHTML=rightbar();window.scrollTo({top:0,behavior:'smooth'});return}const action=e.target.closest('[data-action]');if(!action)return;const id=action.dataset.id,p=posts.find(x=>x.id===id);switch(action.dataset.action){case'like':if(p){p.liked=!p.liked;p.likes=Math.max(0,(Number(p.likes)||0)+(p.liked?1:-1));save();render()}break;case'save':if(p){p.saved=!p.saved;save();render();showToast(p.saved?'Post saved for later':'Removed from saved posts')}break;case'comments':commentsOpen[id]=!commentsOpen[id];render();if(commentsOpen[id])document.querySelector(`[data-comment="${CSS.escape(id)}"] input`)?.focus();break;case'clear-search':searchTerm='';activeCategory='All posts';render();break;case'follow':{const list=load('following',[]),i=list.indexOf(action.dataset.name);if(i<0){list.push(action.dataset.name);showToast(`You’re now connected with ${action.dataset.name}`)}else{list.splice(i,1);showToast(`You’re no longer following ${action.dataset.name}`)}save('following',list);render();break}case'edit-profile':showToast('Profile editing is coming soon.');break}});
+			document.addEventListener('click',event=>{
+				const action=event.target.closest('[data-career-action]');
+				if(!action)return;
+				event.preventDefault();
+				if(careerTracker.pending||careerTracker.loading)return;
+				if(action.dataset.careerAction==='retry'){
+					void loadCareerApplications(careerPageGeneration);
+				}else if(action.dataset.careerAction==='edit'){
+					const record=careerTracker.records.find(item=>item.id===action.dataset.recordId);
+					if(!record)return;
+					careerTracker.editingId=record.id;
+					careerTracker.draft=null;
+					careerTracker.error='';
+					careerTracker.notice='';
+					render();
+					document.getElementById('careerCompany')?.focus();
+				}else if(action.dataset.careerAction==='cancel-edit'){
+					careerTracker.editingId=null;
+					careerTracker.draft=null;
+					careerTracker.error='';
+					render();
+				}else if(action.dataset.careerAction==='delete'){
+					void deleteCareerApplication(action.dataset.recordId);
+				}
+			});
+			document.addEventListener('input',event=>{
+				const form=event.target.closest('[data-career-form]');
+				if(form)careerTracker.draft=readCareerForm(form);
+			});
+			document.addEventListener('change',event=>{
+				const form=event.target.closest('[data-career-form]');
+				if(form)careerTracker.draft=readCareerForm(form);
+			});
+			document.addEventListener('submit',event=>{
+				const form=event.target.closest('[data-career-form]');
+				if(!form)return;
+				event.preventDefault();
+				void submitCareerApplication(form);
+			});
 			document.addEventListener('change',e=>{if(e.target.id==='categoryFilter'){activeCategory=e.target.value;render()}});
 			document.addEventListener('input',e=>{if(e.target.id==='searchInput'){searchTerm=e.target.value.trim();if(activeView==='home'||activeView==='explore'||activeView==='saved'){const y=window.scrollY;render();window.scrollTo(0,y)}}});
 			document.addEventListener('submit',e=>{if(e.target.id==='postForm'){e.preventDefault();const data=new FormData(e.target),text=String(data.get('text')||'').trim();if(text.length<5)return;posts.unshift({id:'p'+Date.now(),name:currentUser.name,initials:currentUser.initials,university:currentUser.university,major:currentUser.major,category:data.get('category'),time:'Just now',text,likes:0,comments:[],liked:false,saved:false});save();activeCategory='All posts';searchTerm='';go('home');showToast('Your story has been shared with the community!')}const form=e.target.closest('[data-comment]');if(form){e.preventDefault();const post=posts.find(p=>p.id===form.dataset.comment),input=form.elements.comment,text=input.value.trim();if(post&&text){post.comments=post.comments||[];post.comments.push({name:currentUser.name,text});save();commentsOpen[post.id]=true;render();showToast('Comment added')}}});
 			document.getElementById('notificationsBtn').addEventListener('click',()=>showToast('You’re all caught up!'));document.getElementById('messagesBtn').addEventListener('click',()=>showToast('No new messages right now.'));
 			function clearAccountContent(){
+				resetCareerTracker();
+				careerPageGeneration++;
 				currentUser=null;
 				posts=[];
 				authenticatedUid=null;
@@ -122,6 +360,10 @@
 					return;
 				}
 				if(authenticatedUid!==user.uid)clearAccountContent();
+				else if(activeView==='career'){
+					resetCareerTracker();
+					careerPageGeneration++;
+				}
 				authenticatedUid=user.uid;
 				const name=user.displayName?.trim()||user.email?.split('@')[0]||'NextChapter student';
 				currentUser={

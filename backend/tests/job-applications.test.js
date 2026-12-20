@@ -166,6 +166,7 @@ describe('job application API ownership and validation', () => {
 			jobUrl: 'https://example.com/jobs/1',
 			notes: '  Interested in accessibility work.\u0000  ',
 			appliedAt: '2026-04-15',
+			deadline: '2026-05-01',
 		});
 
 		expect(created.status).toBe(201);
@@ -178,6 +179,7 @@ describe('job application API ownership and validation', () => {
 			jobUrl: 'https://example.com/jobs/1',
 			notes: 'Interested in accessibility work.',
 			appliedAt: '2026-04-15',
+			deadline: '2026-05-01',
 		});
 		expect(created.body.record).not.toHaveProperty('uid');
 		expect(created.body.record).not.toHaveProperty('ownerId');
@@ -203,13 +205,38 @@ describe('job application API ownership and validation', () => {
 		expect(otherUserList.body.records).toEqual([]);
 	});
 
+	test('returns a null deadline for an existing record created before deadline support', async () => {
+		firestore.seedRecord('user-a', 'legacy-record', {
+			company: 'Existing company',
+			position: 'Existing position',
+			status: 'saved',
+			appliedAt: '2026-04-15',
+		});
+
+		const response = await asUser('get', '/api/job-applications/legacy-record');
+
+		expect(response.status).toBe(200);
+		expect(response.body.record).toMatchObject({
+			id: 'legacy-record',
+			appliedAt: '2026-04-15',
+			deadline: null,
+		});
+	});
+
+	test('creates an application without a deadline as a null deadline', async () => {
+		const response = await createRecord();
+
+		expect(response.status).toBe(201);
+		expect(response.body.record).toHaveProperty('deadline', null);
+	});
+
 	test('denies another account get, update, and delete access without changing its record', async () => {
 		const created = await createRecord();
 		const recordId = created.body.record.id;
 
 		const getResponse = await asUser('get', `/api/job-applications/${recordId}`, 'user-b-token');
 		const updateResponse = await asUser('patch', `/api/job-applications/${recordId}`, 'user-b-token')
-			.send({ status: 'offer' });
+			.send({ status: 'offer', deadline: '2026-05-01' });
 		const deleteResponse = await asUser('delete', `/api/job-applications/${recordId}`, 'user-b-token');
 		const ownerRead = await asUser('get', `/api/job-applications/${recordId}`);
 
@@ -217,6 +244,7 @@ describe('job application API ownership and validation', () => {
 		expect(updateResponse.status).toBe(404);
 		expect(deleteResponse.status).toBe(404);
 		expect(ownerRead.body.record.status).toBe('saved');
+		expect(ownerRead.body.record.deadline).toBeNull();
 	});
 
 	test('rejects ownership fields on create and update', async () => {
@@ -267,6 +295,11 @@ describe('job application API ownership and validation', () => {
 		['blank position', { position: '   ' }],
 		['unknown field', { arbitrary: 'value' }],
 		['invalid status', { status: 'hired' }],
+		['impossible deadline', { deadline: '2026-02-30' }],
+		['malformed deadline', { deadline: '2026/04/15' }],
+		['timestamp instead of date-only deadline', { deadline: '2026-04-15T00:00:00Z' }],
+		['unsupported deadline type', { deadline: 20260415 }],
+		['invalid appliedAt', { appliedAt: '2026-02-30' }],
 		['unsafe URL scheme', { jobUrl: 'javascript:alert(1)' }],
 		['URL credentials', { jobUrl: 'https://student:secret@example.com/job' }],
 		['invalid date', { appliedAt: '2026-02-30' }],
@@ -276,6 +309,20 @@ describe('job application API ownership and validation', () => {
 
 		expect(response.status).toBe(400);
 		expect(getFirestore).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		'saved',
+		'applied',
+		'interviewing',
+		'offer',
+		'rejected',
+		'withdrawn',
+	])('accepts the existing %s application status', async (status) => {
+		const response = await createRecord('user-a-token', { status });
+
+		expect(response.status).toBe(201);
+		expect(response.body.record.status).toBe(status);
 	});
 
 	test('rejects invalid record identifiers', async () => {
@@ -305,6 +352,44 @@ describe('job application API ownership and validation', () => {
 		expect(readAfterDelete.status).toBe(404);
 	});
 
+	test('updates a deadline and allows clearing it without changing appliedAt', async () => {
+		const created = await createRecord('user-a-token', {
+			appliedAt: '2026-04-10',
+			deadline: '2026-04-30',
+		});
+		const recordId = created.body.record.id;
+
+		const update = await asUser('patch', `/api/job-applications/${recordId}`)
+			.send({ deadline: '2026-05-15' });
+		const afterUpdate = await asUser('get', `/api/job-applications/${recordId}`);
+		const clear = await asUser('patch', `/api/job-applications/${recordId}`)
+			.send({ deadline: null });
+		const afterClear = await asUser('get', `/api/job-applications/${recordId}`);
+
+		expect(update.status).toBe(204);
+		expect(afterUpdate.body.record).toMatchObject({
+			appliedAt: '2026-04-10',
+			deadline: '2026-05-15',
+		});
+		expect(clear.status).toBe(204);
+		expect(afterClear.body.record).toMatchObject({
+			appliedAt: '2026-04-10',
+			deadline: null,
+		});
+	});
+
+	test('rejects an invalid deadline update without changing the saved deadline', async () => {
+		const created = await createRecord('user-a-token', { deadline: '2026-04-30' });
+		const recordId = created.body.record.id;
+
+		const update = await asUser('patch', `/api/job-applications/${recordId}`)
+			.send({ deadline: '2026-02-30' });
+		const read = await asUser('get', `/api/job-applications/${recordId}`);
+
+		expect(update.status).toBe(400);
+		expect(read.body.record.deadline).toBe('2026-04-30');
+	});
+
 	test.each(['create', 'update', 'delete'])(
 		'returns a generic response when Firestore %s fails',
 		async (operation) => {
@@ -330,7 +415,7 @@ describe('job application API ownership and validation', () => {
 
 	test('fails safely when Firestore reads are unavailable', async () => {
 		const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
-		getFirestore.mockReturnValueOnce({
+		getFirestore.mockResolvedValueOnce({
 			collection: () => ({
 				doc: () => ({
 					collection: () => ({
@@ -352,5 +437,43 @@ describe('job application API ownership and validation', () => {
 		expect(errorLog.mock.calls).toEqual([
 			['Career record storage operation failed.', 'permission-denied'],
 		]);
+	});
+
+	test.each([
+		['list', 'get', '/api/job-applications'],
+		['read', 'get', '/api/job-applications/record-1'],
+		['create', 'post', '/api/job-applications'],
+		['update', 'patch', '/api/job-applications/record-1'],
+		['delete', 'delete', '/api/job-applications/record-1'],
+	])('returns a generic 503 when Firestore initialization fails for %s', async (_label, method, path) => {
+		const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
+		const privateFailure = 'Could not load default credentials: private-infrastructure-detail';
+		const unavailableApp = createApp({
+			verifyIdToken,
+			getFirestore: jest.fn().mockRejectedValue(Object.assign(new Error(privateFailure), {
+				code: 'firestore-initialization-failed',
+			})),
+		});
+		let operation = request(unavailableApp)[method](path)
+			.set('Authorization', 'Bearer user-a-token');
+		if (method === 'post') {
+			operation = operation.send({ company: 'Acme', position: 'Intern' });
+		} else if (method === 'patch') {
+			operation = operation.send({ status: 'offer' });
+		}
+
+		const response = await operation;
+		const health = await request(unavailableApp).get('/api/health');
+
+		expect(response.status).toBe(503);
+		expect(response.body).toEqual({ error: 'Career records are temporarily unavailable.' });
+		expect(JSON.stringify(response.body)).not.toContain('private');
+		expect(JSON.stringify(response.body)).not.toContain('credentials');
+		expect(health.status).toBe(200);
+		expect(health.body).toEqual({ status: 'healthy', application: 'NextChapter' });
+		expect(errorLog).toHaveBeenCalledWith(
+			'Career record storage operation failed.',
+			'firestore-initialization-failed',
+		);
 	});
 });
