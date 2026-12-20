@@ -4,6 +4,8 @@ const cors = require('cors');
 const express = require('express');
 const path = require('path');
 const { createAuthMiddleware } = require('./auth-middleware');
+const { getFirebaseFirestore } = require('./firebase-admin');
+const { createJobApplicationRouter } = require('./job-applications');
 
 const frontendDirectory = path.resolve(__dirname, '..');
 
@@ -14,7 +16,7 @@ function parseAllowedOrigins(value = '') {
 		.filter(Boolean);
 }
 
-function createApp({ verifyIdToken } = {}) {
+function createApp({ verifyIdToken, getFirestore = getFirebaseFirestore } = {}) {
 	const app = express();
 	const requireFirebaseUser = createAuthMiddleware(verifyIdToken);
 	const allowedOrigins = parseAllowedOrigins(process.env.CORS_ORIGIN || '');
@@ -30,6 +32,11 @@ function createApp({ verifyIdToken } = {}) {
 		res.set('Cache-Control', 'no-store');
 		res.json({ uid: req.auth.uid });
 	});
+
+	app.use('/api/job-applications', createJobApplicationRouter({
+		authenticate: requireFirebaseUser,
+		getFirestore,
+	}));
 
 	app.get(['/', '/index.html'], (req, res) => {
 		res.sendFile(path.join(frontendDirectory, 'index.html'));
