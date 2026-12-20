@@ -2,66 +2,92 @@
 
 **Your journey. Their inspiration. The next generation.**
 
-## Live Application and Project Links
+## Project Overview
 
-- **Live application:** [https://nextchapter-966173512445.us-central1.run.app](https://nextchapter-966173512445.us-central1.run.app)
-- **Health endpoint:** [https://nextchapter-966173512445.us-central1.run.app/api/health](https://nextchapter-966173512445.us-central1.run.app/api/health)
-- **GitHub repository:** [dufol/NextChapter-Capstone](https://github.com/dufol/NextChapter-Capstone)
-- **Jira backlog:** [NextChapter project board](https://ldufo54.atlassian.net/jira/software/projects/SCRUM/boards/1/backlog)
-- **Confluence:** [NextChapter project space](https://ldufo54.atlassian.net/wiki/spaces/NC/overview?homepageId=655536)
+NextChapter is a student community and career-development platform for college students and recent graduates. Career planning can feel isolating, while advice, peer stories, and personal progress are often scattered across separate places. NextChapter brings shared student experiences together with private tools for organizing applications, goals, resume metadata, and skills.
 
-## Unit 12 MVP Summary
+The community is intended to help students learn from one another and celebrate progress; the Career area helps each signed-in user keep track of their own next steps. It is an organizational and peer-support tool, not a job-placement service or a promise of career outcomes.
 
-The Unit 12 milestone delivered a working, manually deployed Cloud Run MVP. It combines the existing responsive frontend, a Node.js/Express service and health endpoint, Firebase Email/Password authentication, and a Docker image built from the repository's Dockerfile. The deployed service and its health endpoint are live at the links above.
+**Developer:** Lalise Dufo<br>
+**Project:** NextChapter capstone, Unit 14 production release<br>
+**Release date:** December 20, 2026
 
-The Unit 12 MVP demonstrated the application flow and authentication, but several screens remain prototypes. This branch adds private Firestore-backed job-application tracking, career goals, resume metadata, and skills; a Career Dashboard; and authenticated shared community posts and comments. The implementation passes the automated suite; local Firestore integration and browser verification have not been completed, and production deployment and verification remain pending. Other personal data, profiles, follows, and likes remain prototype-only. GitHub Actions workflow #12 successfully deployed the PR #9 authentication implementation; this branch has not been deployed.
+## Unit 14 Production Release
 
-## Project Description
+The latest application merge is [PR #15](https://github.com/dufol/NextChapter-Capstone/pull/15), merge commit `8c0fcaa`. GitHub Actions workflow #31 completed successfully in 1 minute 55 seconds. The release includes the automated suite (165 Jest tests and 10 Node.js tests), Linux/amd64 Docker build, JavaScript syntax checks, Docker Compose validation, and `git diff --check`.
 
-NextChapter is a student community and career development application designed to help college students and recent graduates document growth, connect with others, share experiences, celebrate achievements, and prepare for life after college.
+Related release documentation work: [SCRUM-68](https://ldufo54.atlassian.net/browse/SCRUM-68) and [SCRUM-69](https://ldufo54.atlassian.net/browse/SCRUM-69).
 
-This project builds upon an existing frontend application developed with GitHub Copilot. The capstone work incrementally adds authentication, a Node.js and Express backend, containerization, and an initial cloud deployment. The longer-term goal is a full-stack application combining supportive student community features with personal career-development tools.
+The production screenshots supplied for this release show goal creation and status updates, dashboard summaries, resume metadata creation, skill creation, proficiency changes, and improvement-priority selection. The Career Dashboard screenshot showed three goals: two completed, one incomplete, and 67% completion. These are manual production UI observations, not automated browser tests or a live-Firestore integration test suite.
 
-## Core Features
+**Live application:** [NextChapter on Cloud Run](https://nextchapter-966173512445.us-central1.run.app)<br>
+**Health endpoint:** [Check application health](https://nextchapter-966173512445.us-central1.run.app/api/health)
 
-- **Student Community:** Share experiences, achievements, advice, and connect with other students.
-- **Career Dashboard:** Set career goals and track personal and professional progress.
-- **Job and Internship Tracker:** Manage applications, deadlines, interviews, and application statuses.
-- **Resume and Skills Tracker:** Organize resume versions and track professional skills and development.
+## Table of Contents
 
-## Minimum Viable Product (MVP)
+- [Project Overview](#project-overview)
+- [Unit 14 Production Release](#unit-14-production-release)
+- [Deployed Functionality and Demonstrations](#deployed-functionality-and-demonstrations)
+- [User Guide](#user-guide)
+- [System Architecture](#system-architecture)
+- [Privacy and Security Model](#privacy-and-security-model)
+- [AI-Assisted Development](#ai-assisted-development)
+- [Development Milestones](#development-milestones-through-pr-15)
+- [Run Locally](#run-locally)
+- [Backend Authentication](#backend-authentication-scrum-9)
+- [Private Job-Application API](#private-job-application-api-scrum-10--scrum-27)
+- [Private Career Goals and Career Dashboard](#private-career-goals-and-career-dashboard-scrum-23--scrum-34)
+- [Resume and Skills Tracker](#resume-and-skills-tracker-scrum-38)
+- [Shared Community Posts and Comments](#shared-community-posts-and-comments-scrum-14--scrum-18)
+- [Automated Tests and Validation](#automated-tests-and-validation)
+- [CI/CD and Cloud Run Deployment](#cicd-and-cloud-run-deployment)
+- [Production Operations and Monitoring](#production-operations-and-monitoring)
+- [Docker Build and Local Run](#docker-build-and-local-run)
+- [Challenges, Lessons, and Remaining Limitations](#challenges-lessons-and-remaining-limitations)
+- [Future Improvements](#future-improvements)
+- [Project Resources](#project-resources)
 
-- **Implemented:** Firebase Email/Password registration, login, logout, password reset, and authentication-state handling in the frontend.
-- **Implemented:** Responsive application navigation, an Express health endpoint, Docker containerization, and an initial Cloud Run deployment.
-- **Implemented on this branch, not yet deployed:** Authenticated Firestore-backed shared community posts and comments, with validated text, verified author identity, bounded pagination, and owner-only post deletion. Automated tests pass; live Firestore integration, browser testing, and production verification remain pending.
-- **Prototype only:** Sample community posts, saved posts, likes, follows, profile data, and other demonstration interactions remain browser-local; old local posts are not migrated to the shared feed.
-- **Implemented on this branch, not yet deployed:** Firestore-backed job-application, career-goal, resume-metadata, and skills APIs with server-side ownership checks; the responsive Career Dashboard; and the tracker with client-side status filters. Automated tests pass; browser and production verification remain pending.
-- **Prototype only:** My Journey milestones, profile data, resume file uploads, likes, follows, and other demonstration interactions remain local or illustrative; career goals, resume metadata, and skills are private and are not published to the community.
+## Deployed Functionality and Demonstrations
 
-Additional application features and secure data persistence are planned for later development.
+The production release includes Firebase Email/Password authentication; shared community posts and comments with owner-controlled post deletion; private job applications and application filters; career goals and a Career Dashboard; resume metadata; and professional and technical skills tracking.
 
-## Planned Technology Stack
+The following interface content remains illustrative or browser-local and should not be confused with shared or persistent production records:
 
-- **Frontend:** HTML, CSS, and JavaScript
-- **Backend:** Node.js and Express.js
-- **Database:** Cloud Firestore (Admin SDK data access for private applications, goals, resume metadata, and skills plus shared community posts/comments is implemented on this branch; live integration and production verification remain pending)
-- **Authentication:** Firebase Authentication (client-side flows and backend ID-token verification; protected user-data API ownership checks are implemented for applications, goals, resumes, and skills)
-- **Testing:** Jest and Supertest (backend test suite implemented)
-- **Containerization:** Docker and Docker Compose
-- **CI/CD:** GitHub Actions (backend test CI and main-branch Cloud Run deployment; workflow #12 successfully deployed PR #9)
-- **Deployment:** Google Cloud Run (initial manual source deployment completed)
-- **Version Control:** Git and GitHub
-- **Project Management:** Jira
-- **Documentation:** Confluence
-- **AI Development Tools:** GitHub Copilot and ChatGPT
+- Sample stories, likes, saves, and follows are browser-local demonstrations. They do not synchronize across users or devices. Existing local sample posts are not automatically migrated to the shared feed.
+- My Journey milestones are illustrative and are not connected to private Career Goals.
+- Resume tracking stores metadata only; actual resume file uploads are not supported.
+- Profiles, trend counts, and other sample content are demonstrations, not shared user records.
 
-## Privacy and Security
+## User Guide
 
-The product is intended to give users control over information shared with the community. Shared community posts/comments use a separate Firestore collection; private applications, goals, resumes, and skills are scoped under the authenticated user's Firestore path. Author identity and deletion ownership come from verified Firebase ID tokens; email addresses, tokens, and private career records are not included in community responses. Existing browser-local posts and interactions remain scoped by Firebase user ID, are not synchronized between devices, and are not migrated to Firestore. Likes, saves, follows, profiles, and sample content remain local/demo features. Private career records and Firebase tokens are not stored in browser storage. Firebase Admin bypasses Firestore Security Rules, so the server enforces UID ownership for private routes and post deletion; do not treat local browser data or UI checks as an authorization boundary.
+1. Open the [live application](https://nextchapter-966173512445.us-central1.run.app) and register or sign in with Firebase Email/Password authentication.
+2. **Community:** Create a post with its category, read shared posts, open comments to view or add one, and delete a post you own after confirming. Sample posts and local-only reactions are labeled as demonstrations.
+3. **Career Dashboard:** Open **Career** to see application-stage counts and goal completion based on loaded records. A failed or pending request is presented as such rather than as a confirmed zero.
+4. **Job applications:** Add, edit, or delete an application, including company, position, status, dates, notes, location, and optional job URL. Use the status filter to view a subset; dashboard totals continue to reflect the full loaded list.
+5. **Career goals:** Add a title and description, optionally set a target date, and change a goal among Not Started, In Progress, and Completed. Goals are private and are not automatically posted to the community.
+6. **Resume metadata:** Record a resume name, version, and update date; edit or delete the metadata as needed. This does not upload or store a resume file.
+7. **Skills:** Add a skill, choose Professional or Technical, select Beginner, Intermediate, or Advanced proficiency, and mark whether you want to improve it. Edit or delete the record as needed.
+
+The displayed production dashboard at release verification showed 3 goals, 2 completed, 1 incomplete, and 67% completion. Other users' career records are not shown in these private Career views.
+
+## System Architecture
+
+- **Browser:** Responsive HTML, CSS, and JavaScript frontend. Firebase Web SDK handles sign-in; `authenticated-api.mjs` obtains the current user's ID token for same-origin API requests. Private career records are held in page memory, not browser storage. Browser storage is used only for clearly labeled demo interactions.
+- **Service:** A single Node.js 22 / Express application serves explicit frontend assets and the `/api` endpoints. It listens on `PORT` (default `8080`) and exposes `/api/health`.
+- **Authentication and persistence:** The backend verifies Firebase ID tokens. Firebase Admin accesses Firestore using local Application Default Credentials in development and the attached Cloud Run runtime identity in production. Private career records use separate UID-scoped subcollections; shared community records use separate community collections.
+- **Container and release:** The root multi-stage Dockerfile builds a non-root Node.js image. GitHub Actions tests changes and, after a successful test job on a `main` push, builds a `linux/amd64` image, deploys a no-traffic Cloud Run candidate, checks health/runtime settings, and promotes traffic after the candidate passes.
+
+The deployment health route checks application availability only; it does not authenticate a user or verify Firestore access. Automated Firestore tests use in-memory mocks and do not establish production database behavior.
+
+## Privacy and Security Model
+
+Community posts/comments use a separate Firestore collection; private applications, goals, resumes, and skills use authenticated-user subcollections. The backend verifies Firebase ID tokens and uses the verified UID for private record ownership and owner-only post deletion. Community responses are designed not to include email addresses, tokens, or private career records. Firebase Admin bypasses Firestore Security Rules, so server-side route checks—not UI state or browser data—are the authorization boundary. These implementation details and mock-based tests are not a substitute for an independent security audit or live Firestore verification.
+
+Existing browser-local posts and interactions are scoped by Firebase user ID, are not synchronized between devices, and are not migrated to Firestore. Likes, saves, follows, profiles, and sample content remain local/demo features. Private career records and Firebase tokens are not stored in browser storage.
 
 ## AI-Assisted Development
 
-GitHub Copilot and ChatGPT assisted with implementation, debugging, validation planning, and documentation. Examples of AI-assisted code in the repository include:
+GitHub Copilot and ChatGPT supported implementation, debugging, test design, review, and documentation. Human review was used to compare suggestions with repository patterns and requirements; AI-generated changes were tested before acceptance. Examples include:
 
 - The Express health handler in `backend/server.js`:
 
@@ -100,30 +126,31 @@ GitHub Copilot and ChatGPT assisted with implementation, debugging, validation p
 - `.dockerignore` rules excluding local dependencies, environment files, and private credential formats, and `docker-compose.yml` mapping host port `8082` to container port `8080` with a health check.
 - The Cloud Run workflow safeguards, including a traffic tag formed from `ci-` plus the first seven commit-SHA characters, a check that the tag and service name together stay within Cloud Run's 46-character limit, and use of the full commit SHA for the Docker image tag.
 
-GitHub Copilot supported in-editor code completion and implementation refinement. ChatGPT helped break down the project tasks, investigate the missing-ADC backend crash, review containerization and deployment choices, and draft testing and documentation. The reliability investigation traced the process exit to an asynchronous Firestore gRPC initialization rejection that escaped the request's handled promise path. The correction resolves ADC before Firestore calls, shares concurrent initialization, clears failures so requests can retry, and keeps health independent. Regression coverage uses an isolated child process with a stub token verifier and an explicitly unavailable ADC file path; it exercises the real Firestore provider without real credentials, metadata services, or a live database. AI-assisted output was checked against the repository and tested rather than treated as automatically correct.
+AI assistance also helped investigate the missing-local-ADC process failure. The debugging work isolated an asynchronous Firestore initialization rejection, added an awaited ADC preflight and retryable initialization, and added a child-process regression test using a nonexistent credentials path. This addresses the reproduced missing-ADC case; it does not eliminate the documented residual gRPC initialization risk. Other examples include testing account-switching and stale-response guards, adding mock-based deletion cleanup-retry tests, and diagnosing the Artifact Registry image path and Cloud Run traffic-tag length. AI suggestions were reviewed against the implementation and test results; they were not treated as proof of production behavior or security.
 
-AI-generated changes are reviewed and tested before use.
+## Development Milestones Through PR #15
 
-## Current Implementation Status
+These milestones are present in the repository's merge history:
 
-The project is an incremental MVP. The frontend contains real shared community posts/comments and clearly marked prototype posts, profiles, journey milestones, follows, and career guidance. Shared community records and private application, goal, resume, and skill records use separate Firestore paths. The Career page includes the authenticated application tracker, Career Goals, Career Dashboard, Resume metadata, and Skills tracker.
+1. [PR #1 — Frontend foundation](https://github.com/dufol/NextChapter-Capstone/pull/1): brought the existing NextChapter interface into the capstone repository.
+2. [PR #2 — Express backend](https://github.com/dufol/NextChapter-Capstone/pull/2): added the Node.js service, explicit frontend routes, and health endpoint.
+3. [PR #3 — Firebase authentication](https://github.com/dufol/NextChapter-Capstone/pull/3): added registration, sign-in, sign-out, password reset, and authentication-state handling.
+4. [PR #4 — Docker containerization](https://github.com/dufol/NextChapter-Capstone/pull/4): added the production image, `.dockerignore`, and Docker Compose.
+5. [PR #5 — Cloud Run MVP documentation](https://github.com/dufol/NextChapter-Capstone/pull/5): documented the initial Cloud Run deployment.
+6. [PR #6 — Automated testing](https://github.com/dufol/NextChapter-Capstone/pull/6): established automated backend tests.
+7. [PR #7 — CI/CD pipeline](https://github.com/dufol/NextChapter-Capstone/pull/7): added GitHub Actions testing and a protected production deployment path.
+8. [PR #8 — Cloud Run traffic-tag fix](https://github.com/dufol/NextChapter-Capstone/pull/8): addressed Cloud Run's combined service and traffic-tag length restriction.
+9. [PR #9 — Backend authentication](https://github.com/dufol/NextChapter-Capstone/pull/9): added Firebase ID-token verification for backend endpoints.
+10. [PR #10 — Firestore ownership](https://github.com/dufol/NextChapter-Capstone/pull/10): added owner-scoped Firestore persistence for job applications.
+11. [PR #11 — Job-application tracker](https://github.com/dufol/NextChapter-Capstone/pull/11): added the Career tracker and improved Firestore initialization reliability.
+12. [PR #12 — Application management](https://github.com/dufol/NextChapter-Capstone/pull/12): added application-status filtering and management flows.
+13. [PR #13 — Community feed and interactions](https://github.com/dufol/NextChapter-Capstone/pull/13): added authenticated shared posts/comments and owner-controlled deletion.
+14. [PR #14 — Career goals and dashboard](https://github.com/dufol/NextChapter-Capstone/pull/14): added private career goals and dynamic Career Dashboard calculations.
+15. [PR #15 — Resume and skills tracker](https://github.com/dufol/NextChapter-Capstone/pull/15): added private resume metadata and professional/technical skills tracking.
 
-- **Implemented on this branch, not yet deployed:** Authenticated, validated community post/comment endpoints and authenticated frontend integration; transactional owner-only post deletion; private application, career-goal, resume-metadata, and skills CRUD; the Career Dashboard and client-side application filters. Automated tests pass. Local Firestore integration, manual browser verification, and production deployment and verification remain pending.
-- **Prototype only:** Sample posts and their likes, comments, and saves; saved-post and follow interactions; sample profiles and trends; My Journey and non-tracker Career guidance remain illustrative or browser-local experiences.
-- **Planned:** Verify Firestore operations with local ADC and the existing Cloud Run runtime identity; add browser DOM and live integration coverage; implement future private-data APIs, moderation, and remaining personal features. Goal, resume, and skill APIs are covered by mocked persistence tests, not live Firestore integration. Firestore Security Rules and IAM were not changed.
+## Run Locally
 
-### Completed Development Milestones
-
-The following pull requests have been merged into `main`:
-
-1. [PR #1 — Frontend foundation](https://github.com/dufol/NextChapter-Capstone/pull/1): brought the existing NextChapter frontend into the capstone repository.
-2. [PR #2 — Express backend](https://github.com/dufol/NextChapter-Capstone/pull/2): established the Express service, explicit frontend routes, and API health endpoint.
-3. [PR #3 — Firebase authentication](https://github.com/dufol/NextChapter-Capstone/pull/3): added the client-side registration, sign-in, sign-out, password-reset, and authentication-state flows, with account-scoped prototype storage.
-4. [PR #4 — Docker containerization](https://github.com/dufol/NextChapter-Capstone/pull/4): added the production Docker image, `.dockerignore`, and local Docker Compose setup.
-
-After these code milestones, the service was manually deployed to Cloud Run for the Unit 12 MVP. The deployment was performed from Cloud Shell and is not an automated CI/CD pipeline.
-
-### Run Locally
+These are developer setup instructions. Local live Firestore integration was not performed for the Unit 14 release because local ADC was not configured.
 
 1. Confirm `firebase-config.js` contains the Firebase **Web App** configuration from Project settings. This browser configuration is public; do not put service-account credentials or private keys in the frontend.
 2. Confirm Email/Password sign-in is enabled in Firebase Authentication.
@@ -146,7 +173,7 @@ If the backend reports `Could not load the default credentials`, local ADC has n
 
 The frontend Firebase configuration is public Web App configuration, not a service-account credential. Do not put Firebase Admin keys in the frontend or repository.
 
-### Backend Authentication (SCRUM-9)
+## Backend Authentication (SCRUM-9)
 
 The Express backend now protects `GET /api/me` with Firebase ID-token verification. It returns only the UID from verified token claims. `/api/health` and the explicit frontend routes remain public. Invalid, malformed, or expired tokens receive HTTP 401; if verification cannot be performed, the middleware fails closed with HTTP 503 and does not expose verifier details.
 
@@ -161,9 +188,9 @@ npm --prefix backend ci --engine-strict
 npm --prefix backend audit --omit=dev
 ```
 
-### Private Job-Application API (SCRUM-10 / SCRUM-27)
+## Private Job-Application API (SCRUM-10 / SCRUM-27)
 
-This branch adds an authenticated CRUD API for private job applications. The Firestore path is `users/{verifiedUid}/jobApplications/{recordId}`. The UID comes only from the verified Firebase ID token in `req.auth.uid`; clients cannot select an owner in a URL or payload, and ownership fields or unknown fields are rejected. Because Firebase Admin bypasses Firestore Security Rules, authorization is enforced in the Express router and data-access layer.
+The deployed service provides an authenticated CRUD API for private job applications. The Firestore path is `users/{verifiedUid}/jobApplications/{recordId}`. The UID comes only from the verified Firebase ID token in `req.auth.uid`; clients cannot select an owner in a URL or payload, and ownership fields or unknown fields are rejected. Because Firebase Admin bypasses Firestore Security Rules, the Express router scopes requests to the verified UID.
 
 | Method | Endpoint | Behavior |
 | --- | --- | --- |
@@ -177,11 +204,11 @@ The allowlisted fields are `company`, `position`, `status`, `location`, `jobUrl`
 
 The Firebase Admin Firestore client is initialized lazily through the existing ADC-backed project app. The ADC credential preflight is awaited before Firestore operations; it prevents the reproduced missing-credentials crash, and the isolated child-process regression verifies a generic HTTP 503 while the process remains alive and health stays available. Ordinary database operation errors also return a generic 503; logs contain only an error code/name, never tokens, user data, credentials, or raw error messages. Other asynchronous Firestore SDK or gRPC initialization failures after successful credential preflight have not been fully exercised and may still present process-level reliability risks.
 
-The installed versions are `firebase-admin@14.7.0` and its `@google-cloud/firestore@9.4.1` dependency. The public Admin API supports `initializeFirestore(app, settings)`; its `preferRest: true` setting selects the HTTP/1.1 REST fallback until an operation requiring gRPC is used. The Firestore 9.4.1 API documents snapshot listeners as the operation requiring gRPC, while this backend uses reads, writes, queries, batches, and transactions. The installed SDK routes transactions through its normal unary request path, so they remain eligible for the REST fallback; this backend does not use snapshot listeners. The SDK's `initializeIfNeeded()` promise is marked private/internal and is not a supported application preflight hook. Therefore the smallest supported alternative to avoid the gRPC initialization path is to initialize Firestore with `preferRest: true`. Its behavior still needs verification against the project's Firestore before rollout. No transport setting has been changed without approval, and the post-preflight gRPC process-reliability risk remains until this option is approved and integration-tested.
+The installed versions are `firebase-admin@14.7.0` and its `@google-cloud/firestore@9.4.1` dependency. The public Admin API supports `initializeFirestore(app, settings)`; its `preferRest: true` setting selects the HTTP/1.1 REST fallback until an operation requiring gRPC is used. The Firestore 9.4.1 API documents snapshot listeners as the operation requiring gRPC, while this backend uses reads, writes, queries, batches, and transactions. The installed SDK routes transactions through its normal unary request path, so they remain eligible for the REST fallback; this backend does not use snapshot listeners. The SDK's `initializeIfNeeded()` promise is marked private/internal and is not a supported application preflight hook. Using `preferRest: true` is a supported option to evaluate, but its behavior has not been verified against the project database. No transport setting was changed for this release. The post-preflight gRPC initialization reliability risk remains accepted and unresolved; do not infer it was eliminated by this release.
 
-The Career page uses the authenticated API for a private job and internship tracker with application creation, listing, editing, status changes, deletion, and client-side filtering by All Applications or any supported status. Filtering uses the user's already-loaded records without additional API requests; the match count is shown relative to the total, and summary counts remain based on all applications. A clear-filter action and a distinct no-match state are provided. The filter module currently loads during the authentication bootstrap; if it fails to load, the application may not initialize. The tracker never writes application records or Firebase tokens to browser storage; existing account-scoped community `localStorage` data is unchanged. The tracker clears its in-memory state when authentication changes and ignores API responses from an earlier account or Career-page visit. The full suite passes with 165 Jest tests and 10 Node.js tests. The previously deployed backend's CRUD ownership and persistence were manually verified; this branch's deadline support, local Firestore integration, and frontend have not yet had manual browser or post-deployment verification. Token revocation checks, pagination, and rate limiting are not implemented. This feature does not configure Firestore, modify IAM, or change Firestore Security Rules.
+The Career page provides application creation, listing, editing, status changes, deletion, and client-side filtering by All Applications or any supported status. Filtering uses the already-loaded records without additional API requests; summary counts remain based on all applications. A clear-filter action and a distinct no-match state are provided. The filter module loads during authentication startup; if it fails to load, the application may not initialize. Application records and Firebase tokens are not written to browser storage. The tracker clears its in-memory state when authentication changes and ignores responses from an earlier account or Career-page visit. The release suite passes with 165 Jest and 10 Node.js tests. Local live Firestore integration was unavailable because local ADC was not configured; API persistence tests use mocks. Token revocation checks, application pagination, and API rate limiting are not implemented. This feature does not configure Firestore, modify IAM, or change Firestore Security Rules.
 
-### Private Career Goals and Career Dashboard (SCRUM-23 / SCRUM-34)
+## Private Career Goals and Career Dashboard (SCRUM-23 / SCRUM-34)
 
 Career goals are stored separately from applications and community data at `users/{verifiedUid}/careerGoals/{goalId}`. The API derives the UID only from verified Firebase authentication; unknown fields, client ownership/timestamps, unsafe IDs, invalid statuses, whitespace-only text, oversized content, and malformed or impossible calendar dates are rejected. Creation uses server-generated IDs and timestamps. Titles are limited to 120 characters and descriptions to 2,000 characters; `targetDate` is optional and uses strict `YYYY-MM-DD` dates. Goal statuses are `Not Started`, `In Progress`, and `Completed`. Firebase Admin bypasses Firestore Security Rules, so the Express route's verified-UID scoping is the authorization boundary.
 
@@ -194,9 +221,9 @@ Career goals are stored separately from applications and community data at `user
 
 The Career page now shows application totals and counts for Saved, Applied, Interviewing, Offer, Rejected, and Withdrawn, plus total, completed, incomplete, and percentage-complete goals. The dashboard calculates from the complete loaded application and goal records, not the selected application filter. Pending or failed data loads are labeled as such instead of being presented as zero counts; a confirmed empty list displays zero and a 0% goal completion rate. Successful application or goal mutations update the in-memory records used for the summary. Goal creation, viewing, status updates, and deletion are private; no goal or completed milestone is automatically published.
 
-My Journey retains its clearly labeled sample milestones. They are not yet connected to the private Career Goals records; the Career page is the source of truth for goals. The goals and dashboard use the existing asynchronous Firebase Admin provider and authenticated API helper. Local Firestore integration, browser DOM testing, and production verification remain pending; mocked tests do not establish live Firestore persistence or Cloud Run access. No new dependency, Firestore rule, IAM permission, transport, or CI/CD change was introduced.
+My Journey retains its clearly labeled sample milestones. They are not connected to private Career Goals; the Career page is the source of truth for goals. The goals and dashboard use the existing asynchronous Firebase Admin provider and authenticated API helper. Production screenshots supplied for this release show goal creation, status changes, and dashboard calculations, including 3 total goals, 2 completed, 1 incomplete, and 67% completion. These are manual UI observations; automated goal persistence tests use an in-memory Firestore mock and do not establish live Firestore semantics. Local live Firestore integration was unavailable because local ADC was not configured.
 
-### Resume and Skills Tracker (SCRUM-38)
+## Resume and Skills Tracker (SCRUM-38)
 
 Resume metadata and skills are private Firestore records stored separately at `users/{verifiedUid}/resumes/{resumeId}` and `users/{verifiedUid}/skills/{skillId}`. All endpoints require verified Firebase authentication and derive ownership exclusively from the verified UID. Unknown fields, client-supplied owner or timestamp fields, unsafe identifiers, whitespace-only names, invalid enum values, invalid dates, and non-boolean improvement priorities are rejected. Record timestamps and document IDs are generated by the server. These resources are not returned by community endpoints.
 
@@ -213,9 +240,9 @@ Resume metadata and skills are private Firestore records stored separately at `u
 
 Resume names are limited to 120 characters, versions to 40 characters, and update dates use strict `YYYY-MM-DD` calendar dates. Skill names are limited to 100 characters; categories are `Professional` or `Technical`, proficiency is `Beginner`, `Intermediate`, or `Advanced`, and improvement priority is boolean. The Career page supports create, view, edit, and confirmed delete actions with loading, validation, error, and success states. Private records remain in memory only, use the existing authenticated API helper, and are not saved to browser storage. Resume file uploads, external storage, resume generation, and other integrations are intentionally not implemented.
 
-Automated API tests use a shared in-memory Firestore mock across app instances to verify CRUD, validation, persistence behavior, UID isolation, and sanitized failures. They do not prove live Firestore persistence or runtime permissions. Local Firestore integration and browser verification remain pending.
+Automated API tests use a shared in-memory Firestore mock across app instances to verify CRUD, validation, persistence behavior, UID isolation, and sanitized failures. Production screenshots supplied for this release show resume metadata creation, skill creation, proficiency changes, and improvement-priority selection. These manual UI observations do not prove live Firestore persistence or runtime permissions. Local live Firestore integration was unavailable because local ADC was not configured.
 
-### Shared Community Posts and Comments (SCRUM-14 / SCRUM-18)
+## Shared Community Posts and Comments (SCRUM-14 / SCRUM-18)
 
 The community API is authenticated and uses a Firestore collection separate from private career records:
 
@@ -235,13 +262,13 @@ The community API is authenticated and uses a Firestore collection separate from
 
 Post and comment query pages are capped at 50 items. Post scans are additionally capped at 200 documents per request; if that scan budget is reached, the API returns a continuation cursor instead of claiming there are no more active posts. Post deletion transactionally marks a tombstone and creates the owner-scoped retry marker before cleanup, which blocks new comments and makes the post and its comments unavailable to feed/comment reads. The backend deletes comments in batches of at most 400 and removes the parent and retry marker after cleanup. If cleanup fails, the tombstone remains inaccessible and the authenticated owner can discover its ID through `deletion-retries` and retry `DELETE`; other users receive no retry IDs. Cleanup is not performed by a background worker, so a failed cleanup remains pending until the owner retries. Very large comment collections can require multiple bounded batch commits in one deletion request.
 
-The queries use Firestore's default single-field indexes; no custom composite index is added by this implementation. Live Firestore behavior, index availability, and transaction conflict handling have not yet been verified against the project database. Content moderation, reporting, and API rate limiting are not implemented.
+The queries use Firestore's default single-field indexes; no custom composite index is added by this implementation. Automated tests use deterministic in-memory Firestore mocks and do not verify live index availability, transaction conflict handling, or Firestore persistence. Local live Firestore integration was unavailable because local ADC was not configured. Content moderation, reporting, and API rate limiting are not implemented.
 
 The existing community feed and composer now use the authenticated API for shared posts and comments. Shared cards show author, content, category, creation date, and owner-only delete controls. User-generated text is rendered through the existing HTML-escaping helper. Feed and comment pagination, loading/empty/error states, duplicate-submit guards, and account-generation checks are included. Feed request generations and mutation versions prevent an older list response from replacing a newly created post or restoring a deleted post; stale results are discarded and offer a manual refresh rather than triggering unbounded automatic fetching. Empty states distinguish an exhausted feed from currently loaded results when more pages are available. Legacy/sample posts and their comments are clearly marked local demos and are not migrated. Likes, saves, follows, sample profiles, trend counts, and other demonstration interactions remain browser-local; they do not affect shared Firestore posts.
 
-Automated tests cover token requirements, invalid tokens, author spoofing, validation, shared visibility across accounts, a shared in-memory backing store across app instances, comments, owner-only deletion, cleanup retry after one deletion batch succeeds and a later batch fails, tombstone inaccessibility, owner-only retry-marker cleanup, Firestore timestamp cursor bounds, pagination, and sanitized storage failures. The partial-cleanup recovery test uses a deterministic in-memory Firestore mock; its serialized transaction execution does not model Firestore's real transaction conflicts, retries, or persistence. Automated browser DOM testing is not implemented. Local Firestore integration was deferred because local ADC and Google Cloud CLI were unavailable; production browser and Firestore verification remain pending.
+Automated tests cover token requirements, invalid tokens, author spoofing, validation, shared visibility across accounts, a shared in-memory backing store across app instances, comments, owner-only deletion, cleanup retry after one deletion batch succeeds and a later batch fails, tombstone inaccessibility, owner-only retry-marker cleanup, Firestore timestamp cursor bounds, pagination, and sanitized storage failures. The partial-cleanup recovery test uses a deterministic in-memory Firestore mock; its serialized transaction execution does not model Firestore's real transaction conflicts, retries, or persistence. Automated browser DOM testing is not implemented. Local live Firestore integration was unavailable because local ADC was not configured. Production screenshots document the specific Career UI flows listed above; they are not a substitute for automated browser coverage or live Firestore integration tests.
 
-### Automated Backend Tests
+## Automated Tests and Validation
 
 From the repository root, install the backend dependencies and run the test suite:
 
@@ -250,23 +277,25 @@ npm --prefix backend ci
 npm --prefix backend test
 ```
 
-`npm test` runs Jest in a single process with the Node.js test environment, then runs the authenticated API helper and application-filter/dashboard tests with Node's built-in test runner. The current suite has 165 Jest tests and 10 Node.js tests (3 API helper tests and 7 filter/dashboard tests). Automated coverage exercises backend operations, community and private career-record APIs through deterministic in-memory Firestore mocks, the authenticated API helper, pure frontend filtering and dashboard-summary logic, and delivery of the filter module; automated browser DOM and interaction testing is not implemented. DOM interactions, account switching, responsive layout, and CRUD flows in a browser require manual verification. Supertest imports the Express app directly, so those tests do not bind the production port or need Firebase credentials, live Firestore, external Firebase requests, or Google Cloud access. The suite covers health and frontend routes; `/api/me` authentication; job-application, goal, resume, and skill CRUD and validation; owner isolation, persistence across app instances using shared mock stores, date validation, allowlisted fields, and sanitized failures; community authentication, identity, validation, shared visibility, comments, owner deletion, partial cleanup failure/retry, bounded batches, tombstones, pagination including timestamp precision and range validation, and sanitized failures; UID isolation and spoofing; safe database and initialization failure responses; provider concurrency and retry; child-process survival without ADC; and external API URL/redirect protections. Filter/dashboard tests cover all application stages independent of the active filter, zero-record summaries, goal completion percentages, and summary updates after record changes. Community and private career-record persistence/transaction tests use deterministic in-memory mocks and do not establish live Firestore semantics. A separate child-process test supplies an explicitly nonexistent ADC file path and does not access real credentials, metadata services, or a live database. These tests do not prove live Firestore IAM, rules, or Cloud Run connectivity. Local integration and production browser/Firestore verification remain pending.
+`npm test` runs Jest in a single process and then the authenticated API helper and application-filter/dashboard checks with Node's built-in test runner. The Unit 14 release suite passed **165 Jest tests and 10 Node.js tests (175 total)**. Coverage includes authenticated API validation and ownership, career-record CRUD, community post/comment operations and deletion recovery, filtering and dashboard calculations, and sanitized failures.
 
-The token-verifier dependency and Firestore provider are injected in the API unit tests. The isolated missing-ADC regression uses the real provider with a stub token verifier and a deliberately nonexistent credentials-file path; it confirms that the reproduced missing-credentials failure returns 503 without terminating the backend. No test uses real credentials, external metadata services, or a live Firestore database. Local Firestore integration testing was deferred because local ADC and the Google Cloud CLI were unavailable. Production browser and Firestore functionality verification remain pending.
+Firestore API tests inject deterministic in-memory stores, including shared stores across app instances. They do not connect to Firestore and do not establish live persistence, production permissions, transaction conflict behavior, or index availability. A child-process regression test exercises the real provider with a deliberately nonexistent ADC path and a stub token verifier; it uses no real credentials or metadata services. There is no automated browser DOM or end-to-end UI test suite. Local live Firestore integration was unavailable because local ADC was not configured.
 
-GitHub Copilot assisted with outlining backend community tests, adding injectable Firestore boundaries, implementing verified-author validation, bounded post/comment queries, transactional deletion and retry, and integrating the shared feed with the existing authenticated API helper. It also helped add account-scoped stale-response guards, safe rendering, separate local-demo labels, and automated tests for community API operations. For career development, Copilot assisted with verified-UID-scoped goal, resume, and skill CRUD, strict field/date validation, stale-response guards, full-record dashboard calculations, responsive Career forms, and regression tests. Automated tests do not rely on Copilot or external services at execution time.
+The release validation also passed JavaScript syntax checks, `docker compose config --quiet`, `git diff --check`, and a Linux/amd64 Docker build. Production screenshots manually document the specific Career UI flows described above; they do not replace automated browser testing or live Firestore integration.
+
+## CI/CD and Cloud Run Deployment
 
 ### Continuous Integration (SCRUM-64)
 
 The GitHub Actions workflow at `.github/workflows/ci-cd.yml` runs the backend Jest/Supertest suite on pushes to all branches and pull requests targeting `main`. It uses an Ubuntu runner with Node.js 22, caches npm dependencies using `backend/package-lock.json`, installs with `npm ci` in `backend`, and runs `npm test`. A failing test exits non-zero and prevents deployment. Candidate and production health checks verify application availability through `/api/health`; they do not authenticate or verify Firestore access. A successful CI/CD health check therefore does not establish that the Cloud Run runtime identity can access Firestore.
 
-To see results, open the repository's **Actions** tab and select **NextChapter CI/CD**. Pull requests and non-main branch pushes run tests only. The deployment job depends on successful tests and is limited to pushes to `refs/heads/main`.
+To see results, open the repository's **Actions** tab and select **NextChapter CI/CD**. Pull requests and non-main branch pushes run tests only. The deployment job depends on successful tests and is limited to pushes to `refs/heads/main`. The Unit 14 release completed in workflow #31; it succeeded in 1 minute 55 seconds.
 
 GitHub Copilot assisted with drafting the trigger and job structure, selecting the lockfile-based npm cache path and backend working directory, and checking the test job's read-only permissions. The workflow was checked against the existing local npm scripts and tests.
 
-### Continuous Deployment to Cloud Run (SCRUM-65 / SCRUM-66)
+### Continuous Deployment (SCRUM-65 / SCRUM-66)
 
-The existing workflow extends the test job with a separate production deployment job. It uses the existing root `Dockerfile` and Cloud Run service; it does not create another service, change the public access policy, change IAM, or configure Firestore.
+Workflow SCRUM-65/66 extends the test job with a separate production deployment job. It uses the existing root `Dockerfile` and Cloud Run service; it does not create another service, change the public access policy, change IAM, or configure Firestore. Unit 14 release workflow #31 completed successfully in 1 minute 55 seconds after PR #15 merged.
 
 #### Deployment configuration
 
@@ -313,11 +342,11 @@ The deployment uses no `--allow-unauthenticated` or `--no-allow-unauthenticated`
 
   For a previously split allocation, pass every captured `REVISION=PERCENT` pair, with percentages totaling 100. The rollback changes revision traffic only; it does not change service IAM.
 
-GitHub Copilot assisted with extending the existing test-only workflow rather than adding a second workflow; gating deployment on successful tests and `main` pushes; limiting OIDC permissions; and drafting the SHA-tagged image, candidate health checks, traffic promotion, and rollback steps. After Cloud Run rejected the original full-SHA traffic tag due to its combined service/tag length, Copilot helped shorten the traffic tag while retaining the full image SHA. PR #9 was successfully deployed by workflow #12. The Firestore API changes on this branch have not been deployed and do not change the workflow, WIF/IAM bindings, or Cloud Run configuration.
+GitHub Copilot assisted with extending the existing test-only workflow rather than adding a second workflow; gating deployment on successful tests and `main` pushes; limiting OIDC permissions; and drafting the SHA-tagged image, candidate health checks, traffic promotion, and rollback steps. After Cloud Run rejected the original full-SHA traffic tag due to its combined service/tag length, the workflow was updated to use a shorter temporary traffic tag while retaining the full image SHA. PR #9 was an earlier deployment milestone; the Unit 14 PR #15 release was deployed by successful workflow #31. The workflow does not modify WIF/IAM bindings or Cloud Run runtime configuration.
 
-### Google Cloud Run Deployment
+### Cloud Run deployment reference
 
-The initial deployment used Google Cloud project `nextchapter-capstone` and Cloud Run service `nextchapter` in `us-central1`. It was deployed manually from Cloud Shell using source deployment; Cloud Build built the source using the repository's existing `Dockerfile`, with Artifact Registry used for the built image. Future main-branch updates are configured to use the GitHub Actions container-image workflow described above.
+The initial Unit 12 deployment used Google Cloud project `nextchapter-capstone` and Cloud Run service `nextchapter` in `us-central1`. That initial deployment was performed manually from Cloud Shell using source deployment. The Unit 14 release was deployed from the GitHub Actions image workflow after PR #15 merged; workflow #31 completed successfully.
 
 Current deployment configuration:
 
@@ -326,29 +355,12 @@ Current deployment configuration:
 | Service URL | [https://nextchapter-966173512445.us-central1.run.app](https://nextchapter-966173512445.us-central1.run.app) |
 | Health endpoint | [https://nextchapter-966173512445.us-central1.run.app/api/health](https://nextchapter-966173512445.us-central1.run.app/api/health) |
 | Project / service | `nextchapter-capstone` / `nextchapter` |
-| Region / revision | `us-central1` / `nextchapter-00001-jj4` |
-| Traffic | 100% to the deployed revision |
+| Region | `us-central1` |
 | Container port | `8080` (Cloud Run provides the `PORT` environment variable) |
-| Memory / CPU | `512 MiB` / `1` vCPU |
-| Minimum / maximum instances | `0` / `2` |
+| Latest application release | PR #15, merge commit `8c0fcaa` |
+| Latest release workflow | #31 — successful, 1 minute 55 seconds |
 
-Example commands for a subsequent **manual** source deployment from the repository root in Cloud Shell:
-
-```sh
-gcloud config set project nextchapter-capstone
-
-gcloud run deploy nextchapter \
-  --source . \
-  --region us-central1 \
-  --port 8080 \
-  --memory 512Mi \
-  --cpu 1 \
-  --min-instances 0 \
-  --max-instances 2 \
-  --allow-unauthenticated
-```
-
-`gcloud run deploy --source .` invokes the source build flow; Cloud Build builds the application using the repository's `Dockerfile`, and the build image is stored in Artifact Registry. The command above is provided for reproducibility; it has not been run as part of this README update. To inspect the service URL and check its health:
+Production releases use the existing GitHub Actions workflow and existing Cloud Run service. The initial manual source deployment is historical; the Unit 14 release was not deployed by a manual command. The workflow pushes images to the Artifact Registry path `us-central1-docker.pkg.dev/nextchapter-capstone/cloud-run-source-deploy/nextchapter:<full-commit-sha>`. To inspect the service URL and check health:
 
 ```sh
 gcloud run services describe nextchapter \
@@ -358,15 +370,34 @@ gcloud run services describe nextchapter \
 curl -i https://nextchapter-966173512445.us-central1.run.app/api/health
 ```
 
-The health endpoint returned HTTP 200 with `{"status":"healthy","application":"NextChapter"}` when checked. The project owner also manually verified the deployed application navigation and pages. These are manual smoke checks, not an automated browser test suite.
+The health endpoint returns `{"status":"healthy","application":"NextChapter"}` when the service is available. The project owner manually reviewed production pages and supplied screenshots for the Career flows recorded in the release summary. These observations are not an automated browser test suite. A health response does not test authentication or Firestore access.
 
 #### Deployment Challenges and Resolutions
 
 - **Local ADC configuration:** Firestore-backed tracker requests require local Application Default Credentials. If ADC is missing, the backend now returns a generic HTTP 503 and continues serving health checks; configure ADC with `gcloud auth application-default login` and restart the backend. Cloud Run uses its attached runtime service account instead.
 - **Google Cloud CLI unavailable locally:** The local development environment did not have a usable `gcloud` CLI, so the source deployment was run manually from Google Cloud Shell instead.
 - **Initial billing configuration:** Google Cloud billing had to be configured for the project before the Cloud Build, Artifact Registry, and Cloud Run deployment flow could complete.
+- **Artifact Registry image naming:** The workflow composes the registry hostname from the region, then the project, repository, service, and immutable commit SHA. A mismatch in any of these components can cause a push or deploy failure; the configured repository is `cloud-run-source-deploy`.
+- **Cloud Run traffic-tag length:** Cloud Run restricts the combined service name and temporary revision tag to 46 characters. The workflow uses `ci-` plus the first seven commit-SHA characters for the temporary tag while retaining the full SHA for the image tag.
+- **Billing alerts:** Project billing is enabled for deployment, but this README does not verify a Billing budget or alert configuration.
 
 The Firebase Web App configuration in `firebase-config.js` is client-side configuration, not a service-account credential. Do not add Firebase Admin private keys or other service-account credentials to the frontend, Docker image, or repository.
+
+## Production Operations and Monitoring
+
+- **Health:** Check `https://nextchapter-966173512445.us-central1.run.app/api/health` or run `curl -i https://nextchapter-966173512445.us-central1.run.app/api/health`. This endpoint checks that the service responds; it does not verify Firebase authentication, Firestore access, or user-facing workflows.
+- **Deployment checks:** Review workflow #31 and later runs in the GitHub Actions **NextChapter CI/CD** workflow. It tests, health-checks the candidate and production service, and contains a previous-traffic restoration step. That rollback mechanism has not been exercised in a production failure.
+- **Cloud Run logs:** Use the Cloud Run service's **Logs** tab in Google Cloud Console, or query recent entries with:
+
+  ```sh
+  gcloud run services logs read nextchapter \
+    --project nextchapter-capstone \
+    --region us-central1 \
+    --limit 50
+  ```
+
+- **Metrics:** Review the service's Cloud Run metrics in Google Cloud Console when diagnosing request volume, latency, instance activity, or errors. No custom Cloud Monitoring dashboards or alert policies are claimed by this release.
+- **Billing alerts:** In Google Cloud Console, open **Billing → Budgets & alerts**, select the `nextchapter-capstone` billing account/project scope, create a budget, choose a budget amount, and configure notification thresholds and recipients. Verify the budget and recipients in the console; they are not documented here as already configured. A budget alert notifies but does not cap or stop charges.
 
 ### Docker Build and Local Run
 
@@ -389,23 +420,39 @@ docker run --rm -p 8082:8080 -e PORT=8080 nextchapter-app:local
 
 The multi-stage `Dockerfile` uses Node.js 22, runs `npm ci --omit=dev` for production dependencies, copies the server, authentication, Firestore, job-application, career-goal, resume/skills, and community modules plus the required frontend files, and runs as the non-root `node` user. The container defaults to port `8080`; Cloud Run can supply its `PORT` environment variable. Firebase Web SDK configuration remains in `firebase-config.js` and is public client configuration, not a private key. Do not add service-account credentials or `.env` files to the image. `.dockerignore` excludes those files and local dependencies.
 
-Local container checks: the image built successfully with `npm ci --omit=dev` and npm reported zero vulnerabilities. The Compose service became healthy on host port `8082`; `/api/health` returned `{"status":"healthy","application":"NextChapter"}`; the frontend, CSS, application scripts, and Firebase module routes returned HTTP 200; backend file paths were not served; and the runtime used the non-root `node` user. Browser checks confirmed that Firebase SDK 13.5.0 modules loaded and the sign-in interface initialized without browser console errors.
+Earlier local container smoke checks built the image with `npm ci --omit=dev`, started the Compose service on host port `8082`, verified the health and frontend asset routes, confirmed backend file paths were not served, and confirmed the runtime used the non-root `node` user. Those checks also confirmed that Firebase SDK modules loaded and the sign-in interface initialized. They did not contact a live Firestore database or Cloud Run. Separately, the Unit 14 release passed a Linux/amd64 Docker build.
 
 Authentication foundation container validation: the Linux/amd64 image also built with the Node.js 22 runtime, Firebase Admin app/auth modules loaded in the container, and unauthenticated `/api/me` returned HTTP 401 while the health and homepage routes remained public. This smoke check does not verify a live Firebase token or Cloud Run runtime credentials.
 
-Firestore, career-goal, resume/skills, and community container validation for this branch: the Linux/amd64 image includes the Firestore data-access, job-application, career-goal, resume/skills, and community route modules. Automated route tests use mock Firestore providers; no live Firestore database, Cloud Run identity, or production API was contacted.
+The Linux/amd64 image includes the Firestore data-access, job-application, career-goal, resume/skills, and community route modules. Automated route tests use mock Firestore providers; they do not establish live Firestore behavior or runtime permissions.
 
-### Unit 14 and Future Improvements
+## Challenges, Lessons, and Remaining Limitations
 
-Prioritized work for the next development milestone:
+### Challenges and Lessons
 
-1. **Job-application persistence rollout:** Manually verify the tracker in a browser, confirm Firestore is initialized and the existing Cloud Run runtime identity has approved access, then deploy and verify this branch. Add pagination and production integration coverage; Admin SDK routes must continue enforcing ownership because they bypass Firestore rules.
-2. **Student Community:** Verify shared post and comment persistence in Firestore and in a browser; add moderation, reporting, and broader community interactions. Likes, saves, and follows are still local/demo features.
-3. **My Journey:** Build a personal, private-by-default timeline for milestones and reflections, connect existing private goals intentionally, and add sharing controls.
-4. **Job and Internship Tracker:** The current branch implements the application UI and API for records, deadlines, statuses, and notes. Manual browser and production verification remain pending; follow-up scheduling and richer interview tools are future enhancements.
-5. **Resume/Skills Tracker:** Resume metadata and skill records are implemented on this branch; file uploads, external storage, resume generation, and richer professional-development integrations remain future work. Browser and production verification are pending.
-6. **Automated quality and delivery:** Add automated browser DOM coverage and live Firestore integration tests; monitor the existing workflow's rollback path. PR #9's authentication deployment succeeded in workflow #12; this branch's community, tracker, goals, dashboard, resume, and skills changes have not been merged or deployed.
-7. **Operational readiness:** Establish suitable monitoring, billing alerts, and a test/staging workflow before expanding usage.
+- **Local ADC:** Local Application Default Credentials were not configured for this release, so local live Firestore integration could not be run. The credential preflight is awaited before Firestore operations; without usable ADC, the health route remains available while Firestore-backed requests return a generic HTTP 503. Cloud Run uses its attached runtime identity.
+- **Firestore initialization:** The preflight addresses the reproduced missing-ADC crash, but asynchronous Firestore/gRPC initialization failures after successful preflight remain a reliability risk. The production transport configuration was not changed for this release, and the residual risk is not proven eliminated by mock tests or screenshots.
+- **Artifact Registry naming:** A valid image URI must use `<region>-docker.pkg.dev/<project>/<repository>/<image>:<tag>`. The release workflow constructs the URI from repository variables and uses the full commit SHA for the image tag; this makes region, project, repository, and service naming errors easier to isolate.
+- **Cloud Run traffic tags:** Temporary traffic tags have a combined length limit with the service name. The workflow now checks the 46-character combined limit and uses a short `ci-<7-character-sha>` candidate tag.
+- **Rollback:** The CI/CD workflow implements restoration of the previous revision traffic if candidate or production health checks fail. The rollback path has not been exercised in production.
+- **Monitoring and billing:** Health checks and service logs are available as described above. No custom dashboards, alert policies, or Billing budget configuration are verified in this release.
+
+### Remaining Limitations
+
+- Sample stories, likes, saves, and follows are browser-local demonstrations; they are not shared Firestore features.
+- My Journey milestones are illustrative and are not linked to private career goals.
+- Resume records contain metadata only; users cannot upload resume files.
+- Local live Firestore integration was unavailable because ADC was not configured. Automated Firestore tests use in-memory mocks.
+- There is no automated browser DOM/end-to-end test suite. Production screenshots provide manual evidence only for the listed Career creation, status, dashboard, and skill/resume flows.
+- A residual Firestore initialization reliability risk remains after ADC preflight, and production rollback has not been exercised.
+
+## Future Improvements
+
+- Add automated browser interaction tests and run live Firestore integration tests with an approved test identity and data set.
+- Evaluate and validate a supported mitigation for the remaining Firestore initialization risk before changing production transport settings.
+- Consider moderation, reporting, and rate limiting for the shared community.
+- If product scope calls for it, connect private career goals to My Journey with explicit privacy controls, and evaluate resume file uploads as a separate feature.
+- Configure and verify Cloud Monitoring alerts and a Billing budget with the project owner; this README does not claim either is configured.
 
 ## Project Resources
 
