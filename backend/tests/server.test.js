@@ -97,3 +97,10 @@ describe('parseAllowedOrigins', () => {
 		expect(parseAllowedOrigins(' , ')).toEqual([]);
 	});
 });
+
+// TEMPORARY controlled CI failure demonstration for SCRUM-67; retain until approved for removal.
+describe('controlled CI failure demonstration', () => {
+	test('intentionally fails to verify CI blocks production deployment', () => {
+		expect('controlled failure').toBe('passing test');
+	});
+});
