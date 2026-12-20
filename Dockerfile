@@ -11,8 +11,8 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 COPY --from=production-dependencies --chown=node:node /app/backend/node_modules ./backend/node_modules
-COPY --chown=node:node backend/server.js ./backend/server.js
-COPY --chown=node:node index.html style.css script.js auth.js firebase-config.js ./
+COPY --chown=node:node backend/server.js backend/auth-middleware.js backend/firebase-admin.js ./backend/
+COPY --chown=node:node index.html style.css script.js auth.js authenticated-api.mjs firebase-config.js ./
 
 WORKDIR /app/backend
 USER node

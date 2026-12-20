@@ -9,6 +9,7 @@ import {
 	updateProfile,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
+import { createAuthenticatedApiRequest } from './authenticated-api.mjs';
 
 const firebaseApp = isFirebaseConfigured
 	? getApps().length > 0
@@ -57,6 +58,11 @@ export async function logoutAccount() {
 export async function requestPasswordReset(email) {
 	await sendPasswordResetEmail(requireAuth(), email);
 }
+
+export const authenticatedApiRequest = createAuthenticatedApiRequest({
+	getCurrentUser: () => requireAuth().currentUser,
+	getOrigin: () => window.location.origin,
+});
 
 function friendlyAuthError(error) {
 	switch (error.code) {
