@@ -13,6 +13,7 @@ const editableFields = new Set([
 	'jobUrl',
 	'notes',
 	'appliedAt',
+	'deadline',
 ]);
 const recordIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 const controlCharacters = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -85,11 +86,13 @@ function validateJobApplication(input, partial = false) {
 		result.jobUrl = '';
 	}
 
-	if (Object.hasOwn(input, 'appliedAt')) {
-		if (input.appliedAt !== null && !validDate(input.appliedAt)) return null;
-		result.appliedAt = input.appliedAt;
-	} else if (!partial) {
-		result.appliedAt = null;
+	for (const field of ['appliedAt', 'deadline']) {
+		if (Object.hasOwn(input, field)) {
+			if (input[field] !== null && !validDate(input[field])) return null;
+			result[field] = input[field];
+		} else if (!partial) {
+			result[field] = null;
+		}
 	}
 
 	return result;

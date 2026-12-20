@@ -4,7 +4,6 @@ const firebaseProjectId = 'nextchapter-capstone';
 const firebaseAppName = 'nextchapter-backend';
 let firebaseApp;
 let firebaseAuth;
-let firebaseFirestore;
 
 function getFirebaseApp() {
 	if (firebaseApp) return firebaseApp;
@@ -25,16 +24,38 @@ function getFirebaseAuth() {
 	return firebaseAuth;
 }
 
-function getFirebaseFirestore() {
-	if (firebaseFirestore) return firebaseFirestore;
+function createFirestoreProvider({ getApp, getFirestore }) {
+	let firestore;
+	let initialization;
 
-	const { getFirestore } = require('firebase-admin/firestore');
-	firebaseFirestore = getFirestore(getFirebaseApp());
-	return firebaseFirestore;
+	return async function provideFirestore() {
+		if (firestore) return firestore;
+		if (!initialization) {
+			initialization = (async () => {
+				const app = getApp();
+				await app.options.credential.getAccessToken();
+				firestore = getFirestore(app);
+				return firestore;
+			})().catch((error) => {
+				initialization = undefined;
+				throw error;
+			});
+		}
+		return initialization;
+	};
 }
+
+const getFirebaseFirestore = createFirestoreProvider({
+	getApp: getFirebaseApp,
+	getFirestore: (app) => require('firebase-admin/firestore').getFirestore(app),
+});
 
 async function verifyFirebaseIdToken(idToken) {
 	return getFirebaseAuth().verifyIdToken(idToken);
 }
 
-module.exports = { getFirebaseFirestore, verifyFirebaseIdToken };
+module.exports = {
+	createFirestoreProvider,
+	getFirebaseFirestore,
+	verifyFirebaseIdToken,
+};

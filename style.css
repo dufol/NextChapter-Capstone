@@ -10,6 +10,42 @@
 .career-disclaimer{text-align:center;margin:16px}
 .section-title-compact{margin-top:0}
 .search-empty{grid-column:1/-1}
+.career-tracker{margin:0 0 18px}
+.career-tracker-intro h2{margin:5px 0 0;font-size:19px;letter-spacing:-.4px}
+.career-tracker-intro .page-sub{margin:5px 0 0}
+.tracker-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0}
+.tracker-stat{display:grid;gap:2px;padding:12px;background:#f7f9f7;border:1px solid #edf0ec;border-radius:12px}
+.tracker-stat strong{font-size:20px;color:var(--green)}
+.tracker-stat span{font-size:11px;color:#74807d}
+.tracker-form-heading,.tracker-list-heading h3{margin:18px 0 10px;font-size:14px}
+.tracker-list-heading{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.tracker-list-heading h3{margin:0}
+.tracker-loading{font-size:11px;color:var(--muted)}
+.tracker-message{margin:12px 0;padding:10px 12px;border-radius:10px;font-size:12px}
+.tracker-success{background:#eaf4ed;color:#315b45}
+.tracker-error{background:#fff0eb;color:#9a513c}
+.tracker-retry{margin:0 0 10px}
+.tracker-empty{padding:27px 15px}
+.tracker-records{display:grid;gap:10px;margin-top:11px}
+.application-card{margin:0}
+.application-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.application-card-heading h3{overflow-wrap:anywhere}
+.application-card-heading p{overflow-wrap:anywhere}
+.application-status{flex:none;padding:5px 9px;border-radius:20px;background:#edf2ef;color:#53675d;font-size:10px;font-weight:700}
+.status-applied{background:#e9f2ee;color:#326b55}
+.status-interviewing{background:#f1eef9;color:#76649a}
+.status-offer{background:#e7f2e8;color:#347248}
+.status-rejected{background:#fff0eb;color:#a35c4b}
+.status-withdrawn{background:#f0f1ef;color:#747b76}
+.application-details{display:flex;flex-wrap:wrap;gap:10px 20px;margin:12px 0 0}
+.application-details div{min-width:105px}
+.application-details dt{font-size:9px;color:#8e9994;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.application-details dd{margin:2px 0 0;font-size:11px;color:#52605c}
+.application-notes{margin-top:11px!important;white-space:pre-wrap;overflow-wrap:anywhere}
+.application-link{display:inline-block;margin-top:10px;color:var(--green);font-size:11px;font-weight:700}
+.application-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:13px;padding-top:10px;border-top:1px solid #eff0ed}
+.application-delete{color:#9a513c}
+@media(max-width:430px){.tracker-summary{gap:6px}.tracker-stat{padding:10px 8px}.tracker-stat strong{font-size:18px}.tracker-stat span{font-size:10px}.application-card-heading{gap:7px}.application-status{font-size:9px;padding:4px 7px}}
 .footer-meta{font-size:10px;color:#a1a8a4;line-height:1.8;padding:0 4px}
 .app[hidden],.auth-screen[hidden]{display:none!important}
 .auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#e8f2eb 0,transparent 55%),var(--bg)}

@@ -38,18 +38,19 @@ function publicRecord(id, data = {}) {
 		jobUrl: typeof data.jobUrl === 'string' ? data.jobUrl : '',
 		notes: typeof data.notes === 'string' ? data.notes : '',
 		appliedAt: typeof data.appliedAt === 'string' ? data.appliedAt : null,
+		deadline: typeof data.deadline === 'string' ? data.deadline : null,
 		createdAt: typeof data.createdAt === 'string' ? data.createdAt : null,
 		updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
 	};
 }
 
 function createJobApplicationStore(getFirestore, now = () => new Date()) {
-	function userCollection(uid) {
+	async function userCollection(uid) {
 		if (!isSafeFirestoreUid(uid)) {
 			throw new TypeError('Unsafe Firebase UID for Firestore document path.');
 		}
 
-		return getFirestore()
+		return (await getFirestore())
 			.collection('users')
 			.doc(uid)
 			.collection(collectionName);
@@ -57,12 +58,14 @@ function createJobApplicationStore(getFirestore, now = () => new Date()) {
 
 	return {
 		async list(uid) {
-			const snapshot = await userCollection(uid).get();
+			const collection = await userCollection(uid);
+			const snapshot = await collection.get();
 			return snapshot.docs.map((document) => publicRecord(document.id, document.data()));
 		},
 
 		async create(uid, fields) {
-			const document = userCollection(uid).doc();
+			const collection = await userCollection(uid);
+			const document = collection.doc();
 			const timestamp = now().toISOString();
 			const data = { ...fields, createdAt: timestamp, updatedAt: timestamp };
 			await document.create(data);
@@ -70,14 +73,16 @@ function createJobApplicationStore(getFirestore, now = () => new Date()) {
 		},
 
 		async get(uid, recordId) {
-			const snapshot = await userCollection(uid).doc(recordId).get();
+			const collection = await userCollection(uid);
+			const snapshot = await collection.doc(recordId).get();
 			return snapshot.exists
 				? publicRecord(snapshot.id, snapshot.data())
 				: null;
 		},
 
 		async update(uid, recordId, fields) {
-			const document = userCollection(uid).doc(recordId);
+			const collection = await userCollection(uid);
+			const document = collection.doc(recordId);
 			const snapshot = await document.get();
 			if (!snapshot.exists) return false;
 
@@ -91,7 +96,8 @@ function createJobApplicationStore(getFirestore, now = () => new Date()) {
 		},
 
 		async delete(uid, recordId) {
-			const document = userCollection(uid).doc(recordId);
+			const collection = await userCollection(uid);
+			const document = collection.doc(recordId);
 			const snapshot = await document.get();
 			if (!snapshot.exists) return false;
 
