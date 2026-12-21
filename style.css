@@ -57,12 +57,13 @@ button:disabled{cursor:not-allowed;opacity:.65}
 .application-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .application-card-heading h3{overflow-wrap:anywhere}
 .application-card-heading p{overflow-wrap:anywhere}
-.application-status{flex:none;padding:5px 9px;border-radius:20px;background:#edf2ef;color:#53675d;font-size:10px;font-weight:700}
+.application-status{flex:none;padding:5px 9px;border:1px solid #e4e9e5;border-radius:20px;background:#edf2ef;color:#53675d;font-size:10px;font-weight:700;line-height:1.35;white-space:nowrap}
+.status-saved{background:#edf2ef;color:#53675d}
 .status-applied{background:#e9f2ee;color:#326b55}
-.status-interviewing{background:#f1eef9;color:#76649a}
-.status-offer{background:#e7f2e8;color:#347248}
-.status-rejected{background:#fff0eb;color:#a35c4b}
-.status-withdrawn{background:#f0f1ef;color:#747b76}
+.status-interviewing{background:#f1eef9;color:#665288}
+.status-offer{background:#e7f2e8;color:#28623a}
+.status-rejected{background:#fff0eb;color:#994b38}
+.status-withdrawn{background:#f0f1ef;color:#525d56}
 .application-details{display:flex;flex-wrap:wrap;gap:10px 20px;margin:12px 0 0}
 .application-details div{min-width:105px}
 .application-details dt{font-size:9px;color:#8e9994;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
@@ -111,9 +112,43 @@ button:disabled{cursor:not-allowed;opacity:.65}
 .career-priority-field .page-sub{margin:0}
 .career-priority{display:inline-block;margin-top:6px;padding:4px 8px;border-radius:20px;background:#f1f3f1;color:#737f78;font-size:10px}
 .career-priority.is-priority{background:#fff3dc;color:#8e6a25}
-@media(max-width:760px){.career-dashboard-grid,.career-goal-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.career-goal-card{grid-template-columns:1fr;gap:10px}.career-goal-controls{grid-template-columns:1fr auto;align-items:center}.career-goal-controls label{grid-column:1/-1}.career-goal-controls select{grid-column:1}.career-goal-controls .secondary-btn{grid-column:2;grid-row:2}.career-dashboard-metric{padding:10px}.career-dashboard-metric strong{font-size:18px}.career-record-card{align-items:flex-start;flex-direction:column}.career-record-actions{width:100%;justify-content:flex-end}}
 .footer-meta{font-size:10px;color:#a1a8a4;line-height:1.8;padding:0 4px}
+.career-section-nav{display:flex;gap:5px;max-width:100%;margin:0 0 15px;padding:4px 2px 9px;overflow-x:auto;border-bottom:1px solid var(--line);overscroll-behavior-inline:contain;scrollbar-width:thin}
+.career-section-nav a{flex:0 0 auto;padding:7px 10px;border-radius:9px;color:#5f6b6a;font-size:12px;font-weight:650;white-space:nowrap}
+.career-section-nav a:hover{background:var(--mint);color:var(--green)}
+.career-section-nav a:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #a34f36;outline-offset:2px}
+.career-dashboard[id],.career-goals[id],.career-resource[id],.career-tracker[id]{scroll-margin-top:92px}
+.career-dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.career-dashboard .page-sub{margin:5px 0 0}
+.career-dashboard-subheading{margin-top:22px}
+.career-dashboard-grid{gap:10px}
+.career-dashboard-metric{align-content:start;min-height:84px;padding:13px;border-color:#e7ece8}
+.career-dashboard-metric span{font-size:11px;font-weight:600;line-height:1.35}
+.career-dashboard-metric strong{font-size:22px;letter-spacing:-.4px}
+.career-dashboard-metric.is-primary{background:var(--mint);border-color:#dbe9df}
+.career-dashboard-metric.is-primary strong{font-size:27px}
+.career-goal-progress{margin-top:14px;padding:13px 15px;background:#f7f9f7;border:1px solid #edf0ec;border-radius:12px}
+.career-goal-progress-label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#52605c;font-size:12px;font-weight:650}
+.career-goal-progress-label strong{color:var(--green);font-size:17px}
+/* AI-assisted: keep native progress semantics while applying the existing brand color. */
+.career-goal-progress progress{display:block;width:100%;height:10px;margin:9px 0 6px;overflow:hidden;border:0;border-radius:10px;background:#e4e9e5;accent-color:var(--green)}
+.career-goal-progress progress::-webkit-progress-bar{border-radius:10px;background:#e4e9e5}
+.career-goal-progress progress::-webkit-progress-value{border-radius:10px;background:var(--green)}
+.career-goal-progress progress::-moz-progress-bar{border-radius:10px;background:var(--green)}
+.career-goal-progress p{margin:0;color:var(--muted);font-size:11px}
+.career-goal-copy,.career-record-copy{min-width:0;overflow-wrap:anywhere}
+.career-goal-copy h3,.career-record-copy h3{overflow-wrap:anywhere}
+.career-goal-copy p,.career-record-copy p{overflow-wrap:anywhere}
+.career-record-actions{flex-wrap:wrap}
+.career-priority-field{grid-template-columns:20px minmax(0,1fr);column-gap:9px;row-gap:7px}
+.career-priority-field label{grid-column:1/-1}
+.career-priority-field input[type=checkbox]{grid-column:1;grid-row:2;align-self:start;margin:1px 0 0}
+.career-priority-field .page-sub{grid-column:2;grid-row:2;line-height:1.45}
+.form-actions{flex-wrap:wrap}
+.field input,.field textarea,.field select{min-width:0;max-width:100%;width:100%}
+@media(max-width:850px){.career-dashboard-grid,.career-goal-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.career-section-nav{gap:2px}.career-section-nav a{padding:7px 8px;font-size:11px}.career-dashboard.page-panel{padding:17px}.career-dashboard-metric{min-height:78px;padding:10px}.career-dashboard-metric.is-primary strong{font-size:23px}.career-goal-progress{padding:11px}}
 .app[hidden],.auth-screen[hidden]{display:none!important}
 .auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#e8f2eb 0,transparent 55%),var(--bg)}
 .auth-loading{color:var(--muted);font-size:14px}
